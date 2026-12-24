@@ -4,6 +4,7 @@ import { fmtBytes, fmtDiskRate, fmtGb, isValidNum } from "../../lib/format";
 export { fmtDiskRate };
 import { IconFolderOpen as FolderOpen } from "../../components/v5/KubaiIcons";
 import { DriveActivityLeds } from "../../components/v5/UniFiPrimitives";
+import { driveHealthPct, type SmartHealthMap } from "./useDriveSmart";
 
 export interface HdIdleSummary {
   available?: boolean;
@@ -363,6 +364,7 @@ export function DesktopDriveBayGrid({
   usageRoot,
   diskIoHistory,
   hdIdle,
+  smartHealth,
   onSelectUsageRoot,
   onOpenDriveFiles,
 }: {
@@ -370,6 +372,7 @@ export function DesktopDriveBayGrid({
   usageRoot: "nvme" | "sata";
   diskIoHistory: Record<string, { r: Array<number | undefined>; w: Array<number | undefined> }>;
   hdIdle: HdIdleSummary | null;
+  smartHealth?: SmartHealthMap;
   onSelectUsageRoot: (root: "nvme" | "sata") => void;
   onOpenDriveFiles: (d: StorageDrive) => void;
 }) {
@@ -377,6 +380,7 @@ export function DesktopDriveBayGrid({
     <div className="hidden grid-cols-2 gap-4 md:grid">
       {drives.map((d, idx) => {
         const pct = d.totalGb > 0 ? Math.min(100, +((d.usedGb / d.totalGb) * 100).toFixed(1)) : 0;
+        const healthPct = driveHealthPct(d, smartHealth);
         const isStandby = d.state === "standby";
         const hist = diskIoHistory[d.id] ?? { r: [], w: [] };
         const rootKey = getDriveRootKey(d);
@@ -464,7 +468,7 @@ export function DesktopDriveBayGrid({
 
             <div className="flex items-center justify-between gap-2 border-t border-[var(--u5-hairline)] pt-2 text-[length:var(--u5-fs-xs)]">
               <div className="u5-mono flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[var(--u5-ink-3)]">
-                <span>{isValidNum(d.healthPct) && d.healthPct >= 0 ? `SMART ${d.healthPct}%` : tr("SMART 未读取")}</span>
+                <span>{typeof healthPct === "number" ? `SMART ${healthPct}%` : tr("SMART 未读取")}</span>
                 {isStandby ? (
                   <span>
                     {tr("空闲停转 {0}", isValidNum(hdIdle?.idleMinutes) && hdIdle.idleMinutes > 0 ? tr("{0} 分钟", hdIdle.idleMinutes) : tr("未配置"))}

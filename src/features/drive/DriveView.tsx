@@ -17,6 +17,7 @@ import {
   MobileDriveSelector,
   type HdIdleSummary,
 } from "./DriveOverviewSection";
+import { driveHealthPct, useDriveSmartHealth } from "./useDriveSmart";
 
 const selectStorage = (s: TelemetryState) => s.snap.storage;
 const selectGatewayIp = (s: TelemetryState) => s.snap.router.gatewayIp;
@@ -84,9 +85,11 @@ function DriveUsageTelemetrySection({
 
   const totalGb = dataDrives.reduce((s, d) => s + d.totalGb, 0);
   const usedGb = dataDrives.reduce((s, d) => s + d.usedGb, 0);
-  const healthyCount = dataDrives.filter((d) => isValidNum(d.healthPct) && d.healthPct >= 80).length;
-  const warningCount = dataDrives.filter((d) => isValidNum(d.healthPct) && d.healthPct < 80).length;
-  const unknownHealthCount = dataDrives.filter((d) => !isValidNum(d.healthPct)).length;
+  const smartHealth = useDriveSmartHealth(dataDrives);
+  const healthOf = (d: StorageDrive) => driveHealthPct(d, smartHealth);
+  const healthyCount = dataDrives.filter((d) => { const h = healthOf(d); return typeof h === "number" && h >= 80; }).length;
+  const warningCount = dataDrives.filter((d) => { const h = healthOf(d); return typeof h === "number" && h < 80; }).length;
+  const unknownHealthCount = dataDrives.filter((d) => typeof healthOf(d) !== "number").length;
 
   return (
     <section className="flex flex-col gap-3">
@@ -126,6 +129,7 @@ function DriveUsageTelemetrySection({
         usageRoot={usageRoot}
         diskIoHistory={diskIoHistory}
         hdIdle={hdIdle}
+        smartHealth={smartHealth}
         onSelectUsageRoot={onSelectUsageRoot}
         onOpenDriveFiles={onOpenDriveFiles}
       />
