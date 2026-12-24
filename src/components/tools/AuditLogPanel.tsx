@@ -98,9 +98,10 @@ export function AuditRow({ event, open, onToggle, devices }: {
 
 const AUDIT_DEDUP_WINDOW_MS = 10 * 60 * 1000;
 
-export function deduplicateAuditEvents(events: ReadonlyArray<AuditEvent>): AuditEvent[] {
+export function deduplicateAuditEvents(events: ReadonlyArray<AuditEvent> | null | undefined): AuditEvent[] {
   const out: Array<{ event: AuditEvent; count: number; anchorTs: number }> = [];
-  for (const ev of events) {
+  // 后端旧版本在没有命中时会返回 "events": null，这里统一收敛成空数组。
+  for (const ev of events ?? []) {
     const prev = out[out.length - 1];
     if (
       prev &&
@@ -145,7 +146,7 @@ export function AuditLogPanel({ devices }: { devices?: ReadonlyArray<AuditDevice
       getJSON<AuditPage>(auditQueryURL({ hours: Number(hours), category, levels, before }), ctrl.signal)
         .then((res) => {
           setPage(res);
-          setEvents((prev) => (before ? [...prev, ...res.events] : res.events));
+          setEvents((prev) => (before ? [...prev, ...(res.events ?? [])] : (res.events ?? [])));
         })
         .catch((e) => {
           if (!ctrl.signal.aborted) setError(errorText(e));
