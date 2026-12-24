@@ -15,7 +15,9 @@ import (
 	"homelab-agent/internal/config"
 	gw "homelab-agent/internal/gateway"
 	"homelab-agent/internal/guardian"
+	"homelab-agent/internal/quickstart"
 	"homelab-agent/internal/store"
+	"homelab-agent/internal/tplinkap"
 )
 
 var (
@@ -144,6 +146,7 @@ type agentClientIdentity struct {
 	mu               sync.Mutex
 	aliasMu          sync.Mutex // serializes alias writers; never acquire while holding mu
 	aliases          map[string]string
+	quickstartNames  *quickstart.Source // read-only alias layer from luci-app-quickstart
 	aliasesCorrupt   atomic.Bool
 	clientModels     map[string]string
 	ipToName         map[string]string
@@ -198,6 +201,8 @@ type agentWirelessState struct {
 	surveyMu        sync.Mutex
 	lastSurveyAt    time.Time
 	sampleAPStation func(ctx context.Context, ifname, mac string) (apStationSample, bool)
+	tplinkMu        sync.Mutex // guards tplinkClients only
+	tplinkClients   map[string]*tplinkap.Client
 }
 
 // agentMihomoState holds Mihomo proxy metadata and selection caches.
@@ -280,10 +285,11 @@ func NewAgent(cfg Config) *Agent {
 			prevPortSamples: make(map[string]prevPortState),
 		},
 		clients: agentClientIdentity{
-			aliases:   make(map[string]string),
-			ipToName:  make(map[string]string),
-			ipToMac:   make(map[string]string),
-			macToIPv4: make(map[string]string),
+			aliases:         make(map[string]string),
+			quickstartNames: quickstart.New(quickstartProfilesPath(site)),
+			ipToName:        make(map[string]string),
+			ipToMac:         make(map[string]string),
+			macToIPv4:       make(map[string]string),
 		},
 		cache: agentTelemetryCaches{
 			dockerStats:    make(map[string]dockerStatSample),
@@ -293,7 +299,8 @@ func NewAgent(cfg Config) *Agent {
 			refreshAsyncCh: make(chan struct{}, 1),
 		},
 		wireless: agentWirelessState{
-			apClients: make(map[string]apClientInfo),
+			apClients:     make(map[string]apClientInfo),
+			tplinkClients: make(map[string]*tplinkap.Client),
 		},
 		ops: agentOpsLocks{
 			proxyTestSem: make(chan struct{}, 1),

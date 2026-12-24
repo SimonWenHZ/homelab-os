@@ -308,9 +308,9 @@ func buildClientsAndIPv4Maps(
 			continue
 		}
 		c.Model = a.clients.clientModels[mac]
-		if alias, ok := a.clients.aliases[mac]; ok && alias != "" {
-			c.Alias = alias
-		}
+		// A name saved in this console wins, then the router's quickstart name,
+		// so technical hostnames never shadow what the user already named.
+		c.Alias = a.clientAliasLocked(mac)
 		if ap, ok := apSnapshot[mac]; ok {
 			c.UplinkNode = ap.UplinkNode
 			c.Band = ap.Band

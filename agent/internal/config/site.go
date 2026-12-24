@@ -32,11 +32,17 @@ type APRadioRule struct {
 
 // APNode describes a wireless access point or mesh satellite managed by this site.
 type APNode struct {
-	ID             string        `json:"id"`
-	Name           string        `json:"name"`
-	Model          string        `json:"model,omitempty"`
-	IP             string        `json:"ip,omitempty"`
-	MAC            string        `json:"mac,omitempty"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Model string `json:"model,omitempty"`
+	IP    string `json:"ip,omitempty"`
+	MAC   string `json:"mac,omitempty"`
+	// Provider selects how the station table is read. Empty means the OpenWrt
+	// SSH/iwinfo path ("xiaomi"); "tplink" means the TL-XDR web UI JSON API.
+	Provider string `json:"provider,omitempty"`
+	// HTTPPassword is the AP web UI password for providers that log in over
+	// HTTP. Kept in site.json beside the other deployment-local settings.
+	HTTPPassword   string        `json:"httpPassword,omitempty"`
 	SSHHost        string        `json:"sshHost,omitempty"`
 	SSHUser        string        `json:"sshUser,omitempty"`
 	SSHKeyPath     string        `json:"sshKeyPath,omitempty"`
@@ -59,26 +65,29 @@ type RoomMapping struct {
 // SiteConfig holds all deployment-specific network, hardware, and room topology settings.
 // Loaded from <DataDir>/site.json; defaults are strictly neutral and fail-closed with zero private values.
 type SiteConfig struct {
-	HostName         string                 `json:"hostName,omitempty"`
-	RouterLabel      string                 `json:"routerLabel,omitempty"`
-	GatewayIP        string                 `json:"gatewayIp,omitempty"`
-	LANSubnet        string                 `json:"lanSubnet,omitempty"`
-	ModemIP          string                 `json:"modemIp,omitempty"`
-	RescuePort       int                    `json:"rescuePort,omitempty"`
-	AllowedHosts     []string               `json:"allowedHosts,omitempty"`
-	SpeedHosts       []string               `json:"speedHosts,omitempty"`
-	PrivateDomains   []string               `json:"privateDomains,omitempty"`
-	ProtectedDomains []string               `json:"protectedDomains,omitempty"`
-	APNodes          []APNode               `json:"apNodes,omitempty"`
-	InfraMACs        []string               `json:"infraMacs,omitempty"`
-	InfraMACMasks    [][2]string            `json:"infraMacMasks,omitempty"`
-	RoomPresence     map[string]RoomMapping `json:"roomPresence,omitempty"`
-	DriveRoots       []DriveRoot            `json:"driveRoots,omitempty"`
-	StorageMounts    StorageMountsConfig    `json:"storageMounts,omitempty"`
-	HARecorderDB     string                 `json:"haRecorderDb,omitempty"`
-	HAStorage        string                 `json:"haStorageDir,omitempty"`
-	ProbeTargets     ProbeTargets           `json:"probeTargets,omitempty"`
-	SpeedNodeLabel   string                 `json:"speedNodeLabel,omitempty"`
+	HostName         string   `json:"hostName,omitempty"`
+	RouterLabel      string   `json:"routerLabel,omitempty"`
+	GatewayIP        string   `json:"gatewayIp,omitempty"`
+	LANSubnet        string   `json:"lanSubnet,omitempty"`
+	ModemIP          string   `json:"modemIp,omitempty"`
+	RescuePort       int      `json:"rescuePort,omitempty"`
+	AllowedHosts     []string `json:"allowedHosts,omitempty"`
+	SpeedHosts       []string `json:"speedHosts,omitempty"`
+	PrivateDomains   []string `json:"privateDomains,omitempty"`
+	ProtectedDomains []string `json:"protectedDomains,omitempty"`
+	APNodes          []APNode `json:"apNodes,omitempty"`
+	// QuickstartProfilesPath points at luci-app-quickstart's device profile file,
+	// whose device names are shown as a read-only alias layer.
+	QuickstartProfilesPath string                 `json:"quickstartProfilesPath,omitempty"`
+	InfraMACs              []string               `json:"infraMacs,omitempty"`
+	InfraMACMasks          [][2]string            `json:"infraMacMasks,omitempty"`
+	RoomPresence           map[string]RoomMapping `json:"roomPresence,omitempty"`
+	DriveRoots             []DriveRoot            `json:"driveRoots,omitempty"`
+	StorageMounts          StorageMountsConfig    `json:"storageMounts,omitempty"`
+	HARecorderDB           string                 `json:"haRecorderDb,omitempty"`
+	HAStorage              string                 `json:"haStorageDir,omitempty"`
+	ProbeTargets           ProbeTargets           `json:"probeTargets,omitempty"`
+	SpeedNodeLabel         string                 `json:"speedNodeLabel,omitempty"`
 
 	// EscapeInterface is an out-of-band management port that device restrictions never cover.
 	EscapeInterface string                   `json:"escapeInterface,omitempty"`
@@ -189,6 +198,7 @@ func (s *SiteConfig) normalize() {
 	s.GatewayIP = strings.TrimSpace(s.GatewayIP)
 	s.LANSubnet = strings.TrimSpace(s.LANSubnet)
 	s.ModemIP = strings.TrimSpace(s.ModemIP)
+	s.QuickstartProfilesPath = strings.TrimSpace(s.QuickstartProfilesPath)
 	if s.RescuePort <= 0 || s.RescuePort > 65535 {
 		s.RescuePort = DefaultRescuePort
 	}
@@ -244,6 +254,8 @@ func (s *SiteConfig) normalize() {
 		ap.Name = strings.TrimSpace(ap.Name)
 		ap.Model = strings.TrimSpace(ap.Model)
 		ap.IP = strings.TrimSpace(ap.IP)
+		ap.Provider = strings.ToLower(strings.TrimSpace(ap.Provider))
+		ap.HTTPPassword = strings.TrimSpace(ap.HTTPPassword)
 		ap.SSHHost = strings.TrimSpace(ap.SSHHost)
 		ap.SSHUser = strings.TrimSpace(ap.SSHUser)
 		ap.SSHKeyPath = strings.TrimSpace(ap.SSHKeyPath)

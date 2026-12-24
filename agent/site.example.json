@@ -35,6 +35,8 @@
       "model": "AP-Main-WiFi7",
       "ip": "192.0.2.2",
       "mac": "02:00:00:00:01:01",
+      "provider": "",
+      "httpPassword": "",
       "sshHost": "192.0.2.2",
       "sshUser": "root",
       "sshKeyPath": "/root/.ssh/ap_ed25519",
@@ -91,6 +93,7 @@
       "uplinkSsid": "5G Mesh 回程"
     }
   ],
+  "quickstartProfilesPath": "",
   "infraMacs": [
     "02:00:00:00:01:01",
     "02:00:00:00:01:02",

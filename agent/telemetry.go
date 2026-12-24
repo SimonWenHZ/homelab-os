@@ -122,7 +122,7 @@ func (a *Agent) publishTelemetryLocked() {
 	// on the private snapshot, without mutating slices shared with observers.
 	a.clients.mu.Lock()
 	for i := range clients {
-		clients[i].Alias = a.clients.aliases[clients[i].MAC]
+		clients[i].Alias = a.clientAliasLocked(clients[i].MAC)
 	}
 	a.clients.mu.Unlock()
 
@@ -453,7 +453,7 @@ func (a *Agent) refreshAsyncMetrics() {
 	go func() {
 		defer recoverTask("async.ap")
 		defer wg.Done()
-		apMap, apOk := fetchXiaomiAPTrafficd(a.life.ctx)
+		apMap, apOk := a.fetchAPClients(a.life.ctx)
 		if a.life.ctx.Err() != nil {
 			return
 		}

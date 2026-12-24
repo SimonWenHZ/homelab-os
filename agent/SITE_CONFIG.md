@@ -32,12 +32,15 @@ A synthetic template is provided in [site.example.json](site.example.json). Real
 
 - `apNodes[]`: Managed APs and Mesh satellites.
   - `id`, `name`, `model`, `ip`, `mac`, `isMesh`, `location`
+  - `provider`: how the station table is read. Empty (default) uses the OpenWrt SSH path below (`trafficd` / `iwinfo`). `tplink` reads the TL-XDR / EasyMesh web UI JSON API (`online_host`) over HTTP using `httpPassword`, with no SSH access at all.
+  - `httpPassword`: AP web UI password for `provider: "tplink"`. The agent logs in once, keeps that session, logs in again only when the firmware expires it, and backs off for 5 minutes after the AP rejects the password.
   - `sshHost`, `sshUser`, `sshKeyPath`: SSH coordinates used for radio telemetry on the primary AP (Xiaomi firmware: `trafficd`, `iwinfo`). Without `sshKeyPath` the AP is not polled.
   - `radioMacPrefix`: Lowercase substring identifying BSSIDs belonging to this AP.
   - `uplinkNode`, `uplinkBand`, `uplinkSsid`: Topology edge metadata.
   - `radios[]`: Maps wireless interface names (`ifname` exact match or `ifnamePrefix` prefix match) to `uplinkNode`, `band` (`5g` / `2.4g` / `iot`), and `ssid`.
 - `infraMacs[]`: Additional infrastructure device MACs excluded from regular client controls.
 - `infraMacMasks[][2]`: `[mask, expected]` 6-byte MAC bitmask pairs identifying multi-BSSID AP radios.
+- `quickstartProfilesPath`: optional path to luci-app-quickstart's `device-profiles.json` (default `/etc/quickstart/device-profiles.json`). Device names from that file are displayed as a read-only name layer: an alias saved in the console wins, then the quickstart name, then the DHCP / self-reported hostname. The file is only read, never rewritten.
 
 ### 4. Floorplan Room Presence (`roomPresence`)
 
