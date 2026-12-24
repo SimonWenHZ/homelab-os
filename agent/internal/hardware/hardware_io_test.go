@@ -61,7 +61,7 @@ func TestHardwareIO(t *testing.T) {
 	if h.HDMI != "connected" || h.DP != "disconnected" || h.Console != "ttyS0" || h.ConsoleActive == nil || *h.ConsoleActive || h.LANPorts["02:00:02:03:04:05"] != "ETH3" {
 		t.Fatal(h)
 	}
-	for _, slots := range [][2]model.USBSlot{h.USB2Slots, h.USB3Slots} {
+	for _, slots := range [][]model.USBSlot{h.USB2Slots, h.USB3Slots} {
 		if slots[0].State != "connected" || slots[1].State != "empty" {
 			t.Fatal(slots)
 		}
@@ -106,5 +106,53 @@ func BenchmarkActiveHardware(b *testing.B) {
 	for b.Loop() {
 		c.ReadHardwareIO(ioTestSite)
 		fc.Read()
+	}
+}
+
+// A machine that states its own port count and marks its card reader as onboard:
+// the reader must not claim a port, and only the stated ports may appear.
+func TestHardwareIOUSBPortLayout(t *testing.T) {
+	root := t.TempDir()
+	write := func(path, value string) {
+		t.Helper()
+		path = filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(value), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usb := func(path, value string) { write("bus/usb/devices/"+path, value) }
+	usb("usb1/product", "xHCI Host Controller")
+	usb("usb2/product", "xHCI Host Controller")
+	usb("1-6/speed", "480")
+	usb("1-6/idVendor", "0bda")
+	usb("1-6/idProduct", "0129")
+	usb("1-6/manufacturer", "Generic")
+	usb("1-6/product", "USB2.0-CRW")
+	usb("1-6/devnum", "2")
+	usb("1-6/1-6:1.0/bInterfaceClass", "08")
+	usb("1-6:1.0/host1/target1:0:0/1:0:0:0/block/sdc/dev", "8:32")
+	write("class/drm/card0-HDMI-A-1/status", "disconnected")
+	write("class/drm/card0-DP-1/status", "disconnected")
+
+	site := &config.SiteConfig{IOLayout: config.IOLayout{
+		USB3Ports: 4,
+		Onboard:   []config.OnboardUSB{{VendorID: "0bda", ProductID: "0129", Label: "板载 TF 卡槽"}},
+	}}
+	var c IOCollector
+	c.root = root
+	h := c.Sample(site, time.Now())
+	if len(h.USB2Slots) != 0 || len(h.USB3Slots) != 4 {
+		t.Fatalf("ports: 2.0=%d 3.0=%d", len(h.USB2Slots), len(h.USB3Slots))
+	}
+	for _, s := range h.USB3Slots {
+		if s.State != "empty" {
+			t.Fatalf("slot %s = %s", s.PortLabel, s.State)
+		}
+	}
+	if len(h.USBDevices) != 1 || !h.USBDevices[0].Onboard || h.USBDevices[0].Label != "板载 TF 卡槽" || h.USBDevices[0].PortLabel != "" {
+		t.Fatalf("devices: %+v", h.USBDevices)
 	}
 }

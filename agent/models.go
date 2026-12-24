@@ -18,6 +18,7 @@ type (
 	TailscaleTelemetry   = model.TailscaleTelemetry
 	HostServiceTelemetry = model.HostServiceTelemetry
 	SQMTelemetry         = model.SQMTelemetry
+	FanTelemetry         = model.FanTelemetry
 	RadioTelemetry       = model.RadioTelemetry
 	APNodeTelemetry      = model.APNodeTelemetry
 	TelemetrySnapshot    = model.TelemetrySnapshot

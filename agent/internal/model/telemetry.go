@@ -31,6 +31,10 @@ type USBDevice struct {
 	Bus         int      `json:"bus"`
 	DevPath     string   `json:"devPath"`
 	PortLabel   string   `json:"portLabel,omitempty"`
+	// Onboard marks a device soldered to the board (card reader, Bluetooth): it is
+	// listed under Label instead of occupying an external port.
+	Onboard     bool     `json:"onboard,omitempty"`
+	Label       string   `json:"label,omitempty"`
 	Name        string   `json:"name"`
 	VendorID    string   `json:"vendorId"`
 	ProductID   string   `json:"productId"`
@@ -48,8 +52,8 @@ type USBSlot struct {
 }
 
 type HardwareIOTelemetry struct {
-	USB2Slots     [2]USBSlot        `json:"usb2Slots"`
-	USB3Slots     [2]USBSlot        `json:"usb3Slots"`
+	USB2Slots     []USBSlot         `json:"usb2Slots"`
+	USB3Slots     []USBSlot         `json:"usb3Slots"`
 	USBDevices    []USBDevice       `json:"usbDevices"`
 	HDMI          string            `json:"hdmi"`
 	DP            string            `json:"dp"`

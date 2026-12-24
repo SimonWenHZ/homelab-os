@@ -102,17 +102,51 @@ func describeUSB(path string, bus int, devPath string) model.USBDevice {
 	return d
 }
 
-func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next map[string]diskSample) {
+// usbPortCounts returns how many USB 2.0 and USB 3.0 ports the chassis has. sysfs
+// cannot tell which connector a port belongs to, so site.json states it; the count
+// falls back to the upstream 2 + 2 when the site says nothing.
+func usbPortCounts(site *config.SiteConfig) (usb2, usb3 int) {
+	if site != nil && (site.IOLayout.USB2Ports > 0 || site.IOLayout.USB3Ports > 0) {
+		return site.IOLayout.USB2Ports, site.IOLayout.USB3Ports
+	}
+	return 2, 2
+}
+
+// onboardLabel returns the operator's label when this device is soldered to the board.
+func onboardLabel(site *config.SiteConfig, d model.USBDevice) string {
+	if site == nil {
+		return ""
+	}
+	for _, o := range site.IOLayout.Onboard {
+		if o.VendorID == "" || !strings.EqualFold(o.VendorID, d.VendorID) {
+			continue
+		}
+		if o.ProductID != "" && !strings.EqualFold(o.ProductID, d.ProductID) {
+			continue
+		}
+		if o.Label != "" {
+			return o.Label
+		}
+		return "onboard"
+	}
+	return ""
+}
+
+func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next map[string]diskSample, site *config.SiteConfig) {
 	base := c.root + "/bus/usb/devices/"
 	entries, err := os.ReadDir(base)
 	state := "empty"
 	if err != nil {
 		state = "unknown"
 	}
+	n2, n3 := usbPortCounts(site)
+	out.USB2Slots = make([]model.USBSlot, n2)
+	out.USB3Slots = make([]model.USBSlot, n3)
 	for i := range out.USB2Slots {
-		n := strconv.Itoa(i + 1)
-		out.USB2Slots[i] = model.USBSlot{PortLabel: "USB 2.0 #" + n, State: state}
-		out.USB3Slots[i] = model.USBSlot{PortLabel: "USB 3.0 #" + n, State: state}
+		out.USB2Slots[i] = model.USBSlot{PortLabel: "USB 2.0 #" + strconv.Itoa(i+1), State: state}
+	}
+	for i := range out.USB3Slots {
+		out.USB3Slots[i] = model.USBSlot{PortLabel: "USB 3.0 #" + strconv.Itoa(i+1), State: state}
 	}
 	devices := make(map[string]model.USBDevice)
 	slots := make(map[string]string)
@@ -158,6 +192,15 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 	}
 	for _, item := range all {
 		d := item.device
+		// A device soldered to the board (card reader, Bluetooth) rides the internal
+		// bus but occupies no external connector, so it never claims a port slot.
+		if label := onboardLabel(site, d); label != "" {
+			d.Onboard = true
+			d.Label = label
+			d.PortLabel = ""
+			out.USBDevices = append(out.USBDevices, d)
+			continue
+		}
 		if slots[item.path] == "" && d.SpeedMbps > 0 {
 			group := out.USB2Slots
 			if d.SpeedMbps >= 5000 {
@@ -178,7 +221,7 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 			}
 		}
 		d.PortLabel = slots[item.path]
-		for _, group := range []*[2]model.USBSlot{&out.USB2Slots, &out.USB3Slots} {
+		for _, group := range [][]model.USBSlot{out.USB2Slots, out.USB3Slots} {
 			for i, s := range group {
 				if s.PortLabel == d.PortLabel {
 					group[i].State = "connected"
@@ -246,7 +289,7 @@ func (c *IOCollector) Sample(site *config.SiteConfig, now time.Time) *model.Hard
 		}
 	}
 	next := make(map[string]diskSample)
-	c.usb(out, now, next)
+	c.usb(out, now, next, site)
 	// These are the gateway's internal disks. Never count USB as SATA if
 	// Linux assigns sda to a removable disk after a reboot.
 	var total float64

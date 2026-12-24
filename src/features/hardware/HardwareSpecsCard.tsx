@@ -71,17 +71,18 @@ export function HardwareSpecsCard({
   ];
 
   const usbDevByPort = new Map((io?.usbDevices ?? []).map((u) => [u.portLabel ?? "", u.name]));
+  const usbPortItem = (s: { portLabel: string; state: string }) => ({
+    label: s.portLabel,
+    active: s.state === "connected",
+    detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
+  });
   const frontIoItems = [
-    ...(io?.usb3Slots ?? []).map((s) => ({
-      label: s.portLabel,
-      active: s.state === "connected",
-      detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
-    })),
-    ...(io?.usb2Slots ?? []).map((s) => ({
-      label: s.portLabel,
-      active: s.state === "connected",
-      detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
-    })),
+    ...(io?.usb3Slots ?? []).map(usbPortItem),
+    ...(io?.usb2Slots ?? []).map(usbPortItem),
+    // Devices soldered to the board share the internal bus but no external connector.
+    ...(io?.usbDevices ?? [])
+      .filter((u) => u.onboard)
+      .map((u) => ({ label: u.label || u.name || tr("板载设备"), active: true, detail: tr("板载") })),
     { label: "HDMI", active: io?.hdmi === "connected", detail: io?.hdmi === "connected" ? tr("已连接") : tr("未接显示器") },
     { label: "DisplayPort", active: io?.dp === "connected", detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器") },
     {
@@ -90,6 +91,13 @@ export function HardwareSpecsCard({
       detail: io?.consoleActive ? tr("会话活跃") : tr("待机"),
     },
   ];
+  // A bridge with a single member port has no "distribution": every client behind the
+  // access points is learned on that one port, so label it as the LAN side instead.
+  const portMacEntries = Object.entries(portMacCounts).sort(([a], [b]) => a.localeCompare(b));
+  const singleLANPort = portMacEntries.length === 1 && /^ETH\d+$/i.test(portMacEntries[0][0]);
+  const portMacText = portMacEntries
+    .map(([p, cnt]) => tr("{0}: {1} 台", singleLANPort ? tr("LAN 桥") : p, cnt))
+    .join(" / ");
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-8 lg:border-t lg:border-[var(--u5-hairline)] lg:pt-6">
@@ -157,7 +165,7 @@ export function HardwareSpecsCard({
             <div key={s.label}>
               <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{s.label}</div>
               <div className={`u5-mono mt-0.5 text-[length:var(--u5-fs-md)] font-semibold ${s.tone}`}>{s.value}</div>
-              {s.label === tr("PWM 占空比") && fan?.available && Number.isFinite(fan.pwm) && (
+              {s.label === tr("PWM 占空比") && fan?.available && Number.isFinite(fan.pwm) && fan.pwm > 0 && (
                 <div className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">{tr("寄存器 {0}", fan.pwm)}</div>
               )}
             </div>
@@ -223,12 +231,9 @@ export function HardwareSpecsCard({
         <div className="flex flex-col gap-2 border-t border-[var(--u5-hairline)] pt-3">
           <div className="flex flex-col gap-1 text-[length:var(--u5-fs-sm)] md:flex-row md:items-center md:justify-between md:gap-0">
             <span className="font-medium text-[var(--u5-ink-3)]">{tr("前面板 I/O 与网桥 MAC 分布")}</span>
-            {Object.keys(portMacCounts).length > 0 && (
+            {portMacEntries.length > 0 && (
               <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">
-                {Object.entries(portMacCounts)
-                  .sort(([a], [b]) => a.localeCompare(b))
-                  .map(([p, cnt]) => tr("{0}: {1} 台", p, cnt))
-                  .join(" / ")}
+                {portMacText}
               </span>
             )}
           </div>

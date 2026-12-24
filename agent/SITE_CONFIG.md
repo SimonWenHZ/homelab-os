@@ -75,7 +75,21 @@ When `driveRoots` is omitted, Drive defaults to an empty root list (fail-closed)
 | `primaryRole`, `secondaryRole`, `overlayRole` | `string` | Short role descriptions. |
 | `routerDataDir` | `string` | Canonical persistent data directory passed via `-data` on the installed router (e.g. `/mnt/nvme-docker/apps/hl-home`). |
 
-### 7. Home Assistant & Probes
+### 7. Fan Simulation & Onboard I/O (`fanSim`, `ioLayout`)
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `fanSim.rpm` | `int` | Reported fan speed when the host has no readable PWM/tachometer. Default `1000`. |
+| `fanSim.startC`, `fanSim.fullC` | `int` | Reported auto-start and full-speed temperatures in °C. Defaults `40` / `80`; the curve also shows stop at `startC - 3` and ramp at `startC + 10`. |
+| `ioLayout.usb2Ports`, `ioLayout.usb3Ports` | `int` | Number of front/rear USB-A ports per generation. Defaults `2` / `2` (upstream assumption); set `0` / `4` on a GK41. |
+| `ioLayout.onboardUsb[]` | `[{vendorId, productId, label}]` | Devices soldered on the board (card reader, Bluetooth, …) that must not consume a USB slot. Matched against the `usb_device` VID/PID; they render as an "Onboard" chip with `label`. |
+
+Notes:
+
+1. `fanSim` is only used when the host exposes no fan (`system.fan` unavailable — no `it87`/`hwmon` PWM). It fills RPM, mode, duty and thresholds only; chip name, hwmon name and PWM register stay empty so the spec table shows `—` instead of inventing a chip.
+2. USB slots are built from `ioLayout` counts; onboard devices get `Onboard: true` and no `PortLabel`, so four idle ports plus one reader/Bluetooth stay correct on a board with fewer physical ports than the chassis artwork.
+
+### 8. Home Assistant & Probes
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -89,7 +103,7 @@ When `driveRoots` is omitted, Drive defaults to an empty root list (fail-closed)
 | `probeTargets.proxyGroups` | `string[]` | Mihomo groups whose current exit is shown in the latency panel (default `["GLOBAL"]`). |
 | `speedNodeLabel` | `string` | Display label for WAN speedtest node (default `"外网测速节点"`). |
 
-### 8. Speed Test & Proxy View (`speedTest`, `proxyView`)
+### 9. Speed Test & Proxy View (`speedTest`, `proxyView`)
 
 All optional. Without them the agent picks a nearby server and the UI lists every group the same way.
 
@@ -102,15 +116,15 @@ All optional. Without them the agent picks a nearby server and the UI lists ever
 | `proxyView.hiddenGroups` | `string[]` | Helper groups folded away from the main list. |
 | `proxyView.nodeProviders` | `object` | Word in a node name mapped to the hosting provider shown next to it. |
 
-### 9. Containers (`containers`)
+### 10. Containers (`containers`)
 
 Map of container name to `{ "role", "webUrl" }`: a short description and the address its "open" button uses.
 
-### 10. Rescue Interface (`escapeInterface`)
+### 11. Rescue Interface (`escapeInterface`)
 
 A physical LAN port, such as `eth5`, that device policies never restrict, so a wired computer there can always reach the console. Leave empty when you have no spare port.
 
-### 11. Exit Autopilot (`autopilot`)
+### 12. Exit Autopilot (`autopilot`)
 
 Off until both lists are filled in. It only switches Mihomo selectors that you name here.
 

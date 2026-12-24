@@ -172,6 +172,9 @@ export interface HardwareUSBDevice {
   bus: number;
   devPath: string;
   portLabel?: string;
+  /** Soldered to the board (card reader, Bluetooth): listed under label, occupies no port. */
+  onboard?: boolean;
+  label?: string;
   name: string;
   vendorId: string;
   productId: string;
@@ -188,8 +191,8 @@ interface USBSlot {
   state: "connected" | "empty" | "unknown";
 }
 export interface HardwareIOTelemetry {
-  usb2Slots: [USBSlot, USBSlot];
-  usb3Slots: [USBSlot, USBSlot];
+  usb2Slots: USBSlot[];
+  usb3Slots: USBSlot[];
   usbDevices: HardwareUSBDevice[];
   hdmi: "connected" | "disconnected" | "unknown";
   dp: "connected" | "disconnected" | "unknown";

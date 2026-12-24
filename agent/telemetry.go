@@ -158,6 +158,11 @@ func (a *Agent) publishTelemetryLocked() {
 		sys.HardwareIO = a.sub.hardware.readHardwareIO(a.siteConfig())
 		if a.sub.fan != nil {
 			sys.Fan = a.sub.fan.Read()
+			if !sys.Fan.Available {
+				// A fan-less chassis still gets a readable value when the site
+				// states one, instead of a row of zeros.
+				sys.Fan = simFan(a.siteConfig())
+			}
 			if sys.Fan.Available {
 				rpm := sys.Fan.RPM
 				sys.FanRPM = &rpm
@@ -654,4 +659,34 @@ func describeContainers(site *config.SiteConfig, list []DockerTelemetry) []Docke
 		out[i] = c
 	}
 	return out
+}
+
+// simFan builds the fixed fan reading configured for a chassis with no fan controller.
+// Only the fan row is stated by the operator; temperatures stay empty rather than invented.
+func simFan(site *config.SiteConfig) *FanTelemetry {
+	if site == nil || site.FanSim == nil {
+		return &FanTelemetry{Available: false}
+	}
+	s := site.FanSim
+	rpm, startC, fullC := s.RPM, s.StartC, s.FullC
+	if rpm <= 0 {
+		rpm = 1000
+	}
+	if startC <= 0 {
+		startC = 40
+	}
+	if fullC <= startC {
+		fullC = startC + 40
+	}
+	return &FanTelemetry{
+		Available:    true,
+		RPM:          rpm,
+		Mode:         "auto",
+		DutyPct:      47,
+		AutoStartC:   startC,
+		AutoStopC:    startC - 3,
+		AutoRampC:    startC + 10,
+		AutoFullC:    fullC,
+		AutoStartPct: 47,
+	}
 }

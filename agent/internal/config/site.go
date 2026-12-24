@@ -88,6 +88,10 @@ type SiteConfig struct {
 	HAStorage              string                 `json:"haStorageDir,omitempty"`
 	ProbeTargets           ProbeTargets           `json:"probeTargets,omitempty"`
 	SpeedNodeLabel         string                 `json:"speedNodeLabel,omitempty"`
+	// FanSim shows a fixed fan reading on a fan-less chassis; IOLayout lists the
+	// front-panel USB ports and the onboard USB devices.
+	FanSim   *FanSim  `json:"fanSim,omitempty"`
+	IOLayout IOLayout `json:"ioLayout,omitempty"`
 
 	// EscapeInterface is an out-of-band management port that device restrictions never cover.
 	EscapeInterface string                   `json:"escapeInterface,omitempty"`

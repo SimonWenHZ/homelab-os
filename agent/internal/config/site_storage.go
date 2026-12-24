@@ -46,6 +46,30 @@ type StorageMountsConfig struct {
 	RouterDataDir       string `json:"routerDataDir,omitempty"`
 }
 
+// FanSim supplies the fan reading for a machine with no fan controller at all. The
+// console then shows this fixed value instead of a row of zeros.
+type FanSim struct {
+	RPM    int `json:"rpm,omitempty"`
+	StartC int `json:"startC,omitempty"`
+	FullC  int `json:"fullC,omitempty"`
+}
+
+// OnboardUSB is a USB device soldered to the board (card reader, Bluetooth) that
+// shares the internal bus but no external port.
+type OnboardUSB struct {
+	VendorID  string `json:"vendorId"`
+	ProductID string `json:"productId,omitempty"`
+	Label     string `json:"label"`
+}
+
+// IOLayout describes the front-panel connectors sysfs cannot reveal: how many USB
+// 2.0 and USB 3.0 ports the chassis has, and which USB devices are onboard.
+type IOLayout struct {
+	USB2Ports int          `json:"usb2Ports,omitempty"`
+	USB3Ports int          `json:"usb3Ports,omitempty"`
+	Onboard   []OnboardUSB `json:"onboardUsb,omitempty"`
+}
+
 // ProbeTargets configures guardian connectivity, DNS, and primary ICMP/WAN health probes.
 // Accepts either a structured JSON object or a shorthand JSON string array of probe hosts.
 type ProbeTargets struct {
