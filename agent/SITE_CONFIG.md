@@ -69,6 +69,7 @@ When `driveRoots` is omitted, Drive defaults to an empty root list (fail-closed)
 | `secondaryMount` | `string` | Secondary bulk/HDD volume mount point (e.g. `/mnt/sata-data`). Never stat'd for symlink checks during Samba validation to avoid waking spun-down disks. |
 | `overlayMount` | `string` | Router system overlay mount (e.g. `/overlay`). |
 | `primaryBlockDev`, `secondaryBlockDev`, `overlayBlockDev` | `string` | Block device paths for I/O and disk health telemetry. |
+| `primaryFormFactor`, `secondaryFormFactor`, `overlayFormFactor` | `string` | How the drive is physically installed (e.g. `M.2 2280 SATA`); shown as the bay label. Falls back to the interface when empty. |
 | `primaryFs`, `secondaryFs`, `overlayFs` | `string` | Filesystem labels for display. |
 | `primaryLabel`, `secondaryLabel`, `overlayLabel` | `string` | Human-readable volume titles. |
 | `primaryRole`, `secondaryRole`, `overlayRole` | `string` | Short role descriptions. |
