@@ -462,6 +462,20 @@ export function SettingsSectionBody({
                 <span className="block [overflow-wrap:anywhere]">{tr("发现新版本 {0}", ota.latestVersion)}</span>
               )}
             </div>
+            <div className="mt-1 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
+              {tr("源自")}{" "}
+              <a
+                href="https://github.com/imetn/homelab-os"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-[var(--u5-ink)] underline decoration-[var(--u5-hairline)] underline-offset-2"
+              >
+                imetn/homelab-os
+              </a>
+            </div>
+            <div className="mt-0.5 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
+              {tr("按这台机器改过：GK41 机箱与面板、TP-Link 易展 AP 的 Wi-Fi 采集")}
+            </div>
           </div>
           <button
             type="button"

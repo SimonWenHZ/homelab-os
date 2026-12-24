@@ -2187,6 +2187,8 @@ export const EN: Record<string, string> = {
   "直连节点": "Direct nodes",
   "中继节点": "Relay nodes",
   "外观与固件": "Appearance & firmware",
+  "源自": "Based on",
+  "按这台机器改过：GK41 机箱与面板、TP-Link 易展 AP 的 Wi-Fi 采集": "Adapted for this machine: GK41 chassis and panel artwork, and Wi-Fi collection from TP-Link EasyMesh APs",
   "外观主题": "Theme",
   "浅色": "Light",
   "深色": "Dark",
