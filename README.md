@@ -60,7 +60,7 @@
 
 ## 让 AI 帮你装
 
-把下面这段复制给能在你电脑上运行命令的 AI 编程助手，比如 Claude Code 或 Codex：
+把下面这段复制给能在你电脑上运行命令的 AI 编程助手：
 
 ```text
 帮我把 HomeLab OS 装到我的软路由上：https://github.com/imetn/homelab-os

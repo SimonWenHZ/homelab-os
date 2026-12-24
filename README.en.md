@@ -60,7 +60,7 @@ Pages of missing optional parts stay empty. The rest works as usual.
 
 ## Let an AI install it
 
-Paste this into a coding agent that can run commands on your computer, such as Claude Code or Codex:
+Paste this into a coding agent that can run commands on your computer:
 
 ```text
 Install HomeLab OS on my router: https://github.com/imetn/homelab-os
