@@ -12,6 +12,28 @@ export interface HdIdleSummary {
   disk?: string;
 }
 
+/** Physical shape of a drive: operator-written form factor first, then the bus it really uses. */
+export function driveFormFactor(d: StorageDrive): string {
+  const written = (d.formFactor || "").trim();
+  if (written) return written;
+  const iface = (d.interface || "").toLowerCase();
+  if (iface.includes("nvme")) return "M.2 NVMe";
+  if (iface.includes("usb")) return "USB";
+  if (iface.includes("sata")) return "SATA SSD";
+  return d.interface || "—";
+}
+
+/** Only an M.2 module is drawn as a stick; everything else is drawn as a 2.5" drive. */
+export function isM2Drive(d: StorageDrive): boolean {
+  const written = (d.formFactor || "").toLowerCase();
+  if (written) return written.includes("m.2");
+  return (d.interface || "").toLowerCase().includes("nvme");
+}
+
+export function driveSlotLabel(d: StorageDrive, idx: number): string {
+  return tr("槽位 {0} / {1}", idx + 1, driveFormFactor(d));
+}
+
 export function isSystemOverlayDrive(d: StorageDrive): boolean {
   const hay = `${d.id} ${d.name} ${d.mountPoint}`.toLowerCase();
   return hay.includes("overlay") || hay.includes("系统") || d.mountPoint === "/" || d.mountPoint === "/overlay";
@@ -245,12 +267,12 @@ export function MobileDriveSelector({
 }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 md:hidden">
-      {drives.map((d, idx) => {
+      {drives.map((d) => {
         const pct = d.totalGb > 0 ? Math.min(100, +((d.usedGb / d.totalGb) * 100).toFixed(1)) : 0;
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);
         const isSelected = activeRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
+        const isNvme = isM2Drive(d);
         const shortUsed = fmtGb(d.usedGb);
         const shortTotal = fmtGb(d.totalGb);
         const shortModel = shortenDriveModel(d.model) || d.mountPoint || d.interface;
@@ -297,7 +319,7 @@ export function MobileDriveSelector({
 
             <div className="min-w-0">
               <div className={`truncate text-[length:var(--u5-fs-base)] font-semibold leading-tight ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                {isNvme ? "NVMe M.2" : 'SATA 2.5"'}
+                {driveFormFactor(d)}
               </div>
               <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]" title={d.model || d.mountPoint || d.interface}>
                 {shortModel}
@@ -359,8 +381,8 @@ export function DesktopDriveBayGrid({
         const hist = diskIoHistory[d.id] ?? { r: [], w: [] };
         const rootKey = getDriveRootKey(d);
         const isActiveUsage = usageRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
-        const slotLabel = isNvme ? tr("槽位 {0} / NVMe M.2", idx + 1) : tr("槽位 {0} / SATA 2.5\"", idx + 1);
+        const isNvme = isM2Drive(d);
+        const slotLabel = driveSlotLabel(d, idx);
         return (
           <div
             key={d.id}
@@ -486,7 +508,7 @@ export function DesktopDriveSlimSwitcher({
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);
         const isSelected = fileRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
+        const isNvme = isM2Drive(d);
         return (
           <button
             key={d.id}
@@ -514,7 +536,7 @@ export function DesktopDriveSlimSwitcher({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                    {isNvme ? tr("槽位 1 / NVMe M.2") : tr("槽位 2 / SATA 2.5\"")}
+                    {driveSlotLabel(d, idx)}
                   </span>
                   <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
                   <span

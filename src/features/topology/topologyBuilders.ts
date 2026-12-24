@@ -1,4 +1,5 @@
 import { tr } from "../../i18n/index.ts";
+import { routerShortName } from "../../engine/routerIdentity.ts";
 import type { ApRadioNode, ClientDevice, NetworkSnapshot } from "../../types/network";
 import { phoneTree } from "../../components/observe/topologyLayout";
 import {
@@ -298,7 +299,7 @@ function buildOrientedGraph(input: BuildGraphInput, isVertical: boolean) {
   const gw: TopoNode = {
     id: "gateway",
     ...gwPos,
-    title: snap.router.model ? snap.router.model.split(" ")[0] : tr("主路由"),
+    title: routerShortName(snap),
     kind: "gateway",
     rxMbps: totalDown,
     txMbps: totalUp,

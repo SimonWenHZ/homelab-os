@@ -1,9 +1,11 @@
 import { tr } from "../../i18n/index.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   IconRefresh as RotateCw,
 } from "../../components/v5/KubaiIcons";
 import { useDeferPageUpdate } from "../../engine/pageUpdate.ts";
+import { useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
+import type { StorageDrive } from "../../types/network";
 import { Button, StatusPulseDot, ToggleSwitch } from "../../components/ui/Primitives";
 import { CapsuleSeg, UniFiSelect } from "../../components/v5/UniFiPrimitives";
 import {
@@ -12,6 +14,7 @@ import {
   fmtTime,
   getJSON,
   postJSON,
+  type SmartAttr,
   type SmartReport,
   type WakeReport,
 } from "../../components/tools/toolsApi";
@@ -184,19 +187,56 @@ export function WakeSection({ hdIdleEndpoint = "/api/v1/system/hd-idle" }: { hdI
   );
 }
 
+/** Turns raw attribute values into something a person can read without a decoder ring. */
+export function smartRawText(a: SmartAttr): string {
+  if (a.id === 9) {
+    const hours = Number.parseInt(a.raw, 10);
+    if (Number.isFinite(hours) && hours > 0) return `${a.raw} ${tr("小时")} / ≈ ${(hours / 8766).toFixed(1)} ${tr("年")}`;
+  }
+  return a.raw;
+}
+
+/** One option per physical disk, named by its real bay shape instead of a preset pair. */
+export function smartDiskOptions(drives: StorageDrive[] | undefined): Array<{ id: string; label: string }> {
+  const out: Array<{ id: string; label: string }> = [];
+  const seen = new Set<string>();
+  for (const d of drives ?? []) {
+    // The agent reports the block device basename; without it the disk cannot be queried.
+    const key = (d.smartKey || "").trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: key, label: (d.formFactor || "").trim() || d.interface });
+  }
+  return out;
+}
+
+const selectStorage = (s: TelemetryState) => s.snap.storage;
+
 export function SmartSection() {
-  const [disk, setDisk] = useState<DiskRoot>("nvme");
+  const storage = useTelemetrySlice(selectStorage);
+  const options = useMemo(() => smartDiskOptions(storage), [storage]);
+  const [disk, setDisk] = useState<string>("");
   const [report, setReport] = useState<SmartReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
 
+  // Follow the machine's real disks: a single-disk box shows one entry, not a preset pair.
   useEffect(() => {
+    if (!options.some((o) => o.id === disk)) setDisk(options[0]?.id ?? "");
+  }, [options, disk]);
+
+  useEffect(() => {
+    if (!disk) {
+      setReport(null);
+      setError("");
+      return;
+    }
     const ctrl = new AbortController();
     setReport(null);
     setError("");
     setLoading(true);
-    getJSON<SmartReport>(`/api/v1/tools/storage/smart?disk=${disk}`, ctrl.signal)
+    getJSON<SmartReport>(`/api/v1/tools/storage/smart?disk=${encodeURIComponent(disk)}`, ctrl.signal)
       .then(setReport)
       .catch((e) => {
         if (!ctrl.signal.aborted) setError(errorText(e));
@@ -210,17 +250,26 @@ export function SmartSection() {
   return (
     <div className="tool-stack">
       <div className="tool-bar">
-        <CapsuleSeg options={ROOTS} value={disk} onChange={setDisk} />
+        {options.length > 1 ? (
+          <CapsuleSeg options={options} value={disk} onChange={setDisk} />
+        ) : (
+          <span className="tool-mono text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink-2)]">
+            {options[0]?.label ?? tr("未配置数据盘")}
+          </span>
+        )}
         <Button
           variant="ghost"
           className="ml-auto tool-touch"
-          disabled={loading}
+          disabled={loading || !disk}
           onClick={() => setReload((n) => n + 1)}
           aria-label={tr("重新读取")}
         >
           <RotateCw size={13} className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
+      {report && typeof report.healthPct === "number" && (
+        <div className="tool-note">{tr("健康度 {0}%（取厂商剩余寿命属性）", report.healthPct)}</div>
+      )}
       {error && (
         <div className="tool-note" data-tone="err" role="alert">
           {error}
@@ -228,7 +277,7 @@ export function SmartSection() {
       )}
       {report && report.state !== "active" && (
         <div className="tool-note" data-tone="warn">
-          {tr("机械盘{0}，未读取属性以免唤醒。{1}", POWER[report.state] ?? POWER.unknown, report.attrs.length > 0 ? tr("下方为 {0} 的读数。", fmtTime(report.readAt)) : "")}
+          {tr("磁盘{0}，未读取属性以免唤醒。{1}", POWER[report.state] ?? POWER.unknown, report.attrs.length > 0 ? tr("下方为 {0} 的读数。", fmtTime(report.readAt)) : "")}
         </div>
       )}
       {report && report.attrs.length > 0 && (
@@ -250,7 +299,9 @@ export function SmartSection() {
                   </div>
                 )}
               </div>
-              <span className="tool-mono shrink-0 text-right text-[length:var(--u5-fs-sm)] text-[var(--u5-ink)]">{a.raw}</span>
+              <span className="tool-mono shrink-0 text-right text-[length:var(--u5-fs-sm)] text-[var(--u5-ink)]">
+                {smartRawText(a)}
+              </span>
             </div>
           ))}
         </div>

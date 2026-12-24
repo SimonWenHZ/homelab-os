@@ -346,12 +346,22 @@ export interface SystemEvent {
   backendApi: string;
 }
 
+export interface NetControllerInfo {
+  vendor: string;
+  chip: string;
+  count: number;
+}
+
 export interface StorageDrive {
   id: string;
   name: string;
   model: string;
   busType: "Built-in" | "External";
   interface: "M.2 NVMe" | "Internal SATA 3.0" | "USB 3.0 (nofail)";
+  /** Physical bay shape written by the operator in site.json, never inferred. */
+  formFactor?: string;
+  /** Block device basename the S.M.A.R.T. endpoint expects ("sda", "nvme0n1"). */
+  smartKey?: string;
   mountPoint: string;
   filesystem: string;
   role: string;
@@ -437,8 +447,14 @@ export interface NetworkSnapshot {
   tick: number;
   scenario: SimScenario;
   router: {
+    /** Board identity reported by the agent (DMI / sysinfo); empty until telemetry arrives. */
     model: string;
+    /** CPU marketing name with real core/thread count; empty until telemetry arrives. */
     cpuModel: string;
+    /** Kernel host name, used as the short label in topology views. */
+    hostName?: string;
+    /** Wired Ethernet controllers the kernel enumerates, grouped by chip. */
+    netControllers?: NetControllerInfo[];
     osVersion: string;
     kernelVersion: string;
     gatewayIp?: string;

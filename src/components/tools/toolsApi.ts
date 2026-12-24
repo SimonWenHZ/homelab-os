@@ -333,6 +333,8 @@ export interface SmartReport {
   disk: string;
   state: string;
   attrs: SmartAttr[];
+  /** Vendor remaining-life attribute, already normalized to 0-100. */
+  healthPct?: number;
   readAt?: number;
 }
 export interface SambaSession {

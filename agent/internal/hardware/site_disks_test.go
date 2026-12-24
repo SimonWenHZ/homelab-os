@@ -19,9 +19,11 @@ func TestSmartDevicesFollowSite(t *testing.T) {
 		site *config.SiteConfig
 		want map[string]string
 	}{
-		{siteWithDisks("/dev/nvme0n1p4", "/dev/sda2"), map[string]string{"nvme": "/dev/nvme0", "sata": "/dev/sda"}},
-		{siteWithDisks("/dev/nvme1n1p1", "/dev/sdb1"), map[string]string{"nvme": "/dev/nvme1", "sata": "/dev/sdb"}},
-		{siteWithDisks("/dev/nvme0n1p1", ""), map[string]string{"nvme": "/dev/nvme0"}},
+		// Real kernel names are the keys and nvme/sata stay as aliases for older links;
+		// an NVMe namespace is read through its controller, which is what smartctl wants.
+		{siteWithDisks("/dev/nvme0n1p4", "/dev/sda2"), map[string]string{"nvme0n1": "/dev/nvme0", "nvme0": "/dev/nvme0", "nvme": "/dev/nvme0", "sda": "/dev/sda", "sata": "/dev/sda"}},
+		{siteWithDisks("/dev/nvme1n1p1", "/dev/sdb1"), map[string]string{"nvme1n1": "/dev/nvme1", "nvme1": "/dev/nvme1", "nvme": "/dev/nvme1", "sdb": "/dev/sdb", "sata": "/dev/sdb"}},
+		{siteWithDisks("/dev/nvme0n1p1", ""), map[string]string{"nvme0n1": "/dev/nvme0", "nvme0": "/dev/nvme0", "nvme": "/dev/nvme0"}},
 		{nil, map[string]string{}},
 	} {
 		if got := SmartDevices(c.site); !maps.Equal(got, c.want) {

@@ -7,6 +7,7 @@ import type {
   FanTelemetry,
   HardwareIOTelemetry,
   LiveFlow,
+  NetControllerInfo,
   NetworkSnapshot,
   StorageDrive,
 } from "../../types/network.ts";
@@ -172,6 +173,9 @@ export interface LiveTelemetryPayload {
   }>;
   system: {
     host: string;
+    model?: string;
+    cpuModel?: string;
+    netControllers?: NetControllerInfo[];
     osVersion: string;
     kernelVersion?: string;
     cpuPct?: number;
@@ -213,6 +217,8 @@ export interface LiveTelemetryPayload {
     device: string;
     filesystem?: string;
     role?: string;
+    formFactor?: string;
+    smartKey?: string;
     usedGb: number;
     totalGb: number;
     tempC: number;
@@ -448,8 +454,12 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
     wanOnline: false,
     scenario: "normal",
     router: {
-      model: "BKHD H31XF-N150",
-      cpuModel: "Intel N150 (4C / 4T)",
+      // No board identity is assumed before the agent reports one: an empty string renders as
+      // "unknown" instead of showing another machine's model.
+      model: "",
+      cpuModel: "",
+      hostName: undefined,
+      netControllers: undefined,
       osVersion: "OpenWrt",
       kernelVersion: "",
       gatewayIp: inferGatewayIp(),

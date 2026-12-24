@@ -137,6 +137,7 @@ func (h hwBridge) handleSmart(w http.ResponseWriter, r *http.Request) {
 		hw.HandleSmart(w, r, hw.SmartDeps{
 			Cache:           &h.a.toolbox().smart,
 			Devices:         hw.SmartDevices(h.a.siteConfig()),
+			SpinKey:         hw.SmartSpinKey(h.a.siteConfig()),
 			ProbeSlot:       h.a.toolbox().probeSlot,
 			Run:             h.hwRun,
 			ObserveSATAHeat: func(v float64) { h.a.cache.sataHeat.observe(h.a.sub.notify, "SATA", v) },

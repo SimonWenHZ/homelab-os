@@ -290,7 +290,7 @@ export function HardwareThermalSection({
           </div>
         </div>
         <div className="px-1">
-          <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">NVMe</div>
+          <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("固态")}</div>
           <div
             className={`u5-mono mt-0.5 whitespace-nowrap text-[length:var(--u5-fs-md)] font-semibold sm:text-[length:var(--u5-fs-lg)] ${
               !nvmeDrive?.tempC

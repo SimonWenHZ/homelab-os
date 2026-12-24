@@ -77,6 +77,10 @@ export function mergeLiveTelemetry(
 
   const nextRouterRaw = {
     ...base.router,
+    model: (typeof sys.model === "string" && sys.model) || base.router.model,
+    cpuModel: (typeof sys.cpuModel === "string" && sys.cpuModel) || base.router.cpuModel,
+    hostName: (typeof sys.host === "string" && sys.host) || base.router.hostName,
+    netControllers: Array.isArray(sys.netControllers) ? sys.netControllers : base.router.netControllers,
     osVersion: (typeof sys.osVersion === "string" && sys.osVersion) || base.router.osVersion,
     kernelVersion:
       typeof sys.kernelVersion === "string" && sys.kernelVersion
@@ -148,6 +152,8 @@ export function mergeLiveTelemetry(
       mountPoint: mount,
       filesystem: (typeof d.filesystem === "string" && d.filesystem) || "ext4",
       role: (typeof d.role === "string" && d.role) || device,
+      formFactor: cleanStr(d.formFactor) || undefined,
+      smartKey: cleanStr(d.smartKey) || undefined,
       totalGb: totalGb !== undefined ? totalGb : 0,
       usedGb: usedGb !== undefined ? usedGb : 0,
       tempC: tempC !== undefined && tempC > 0 ? tempC : undefined,

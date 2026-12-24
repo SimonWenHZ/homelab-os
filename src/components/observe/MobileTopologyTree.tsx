@@ -10,6 +10,7 @@ import {
 } from "../v5/KubaiIcons";
 import type { ApRadioNode, ClientDevice, NetworkSnapshot } from "../../types/network";
 import { formatClientRate } from "../../engine/formatters";
+import { routerShortName } from "../../engine/routerIdentity.ts";
 import { wifiSignalTextClass } from "../../lib/signalTone";
 import { IspCarrierLogo } from "../IspCarrierLogo";
 import { HardwareGlyph } from "../HardwareGlyph";
@@ -424,7 +425,7 @@ export function MobileTopologyTree({
   const wiredRates = useMemo(() => measuredRates(wiredDirect), [wiredDirect]);
   const wiredActive = (wiredRates.rxMbps ?? 0) + (wiredRates.txMbps ?? 0) > 0.0005;
   const upPortCount = snap.ports.filter((p) => p.status !== "down").length;
-  const gwTitle = snap.router.model ? snap.router.model.split(" ")[0] : tr("主路由");
+  const gwTitle = routerShortName(snap);
 
   return (
     <>

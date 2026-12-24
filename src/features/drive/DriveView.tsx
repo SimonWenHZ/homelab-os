@@ -11,6 +11,7 @@ import { MobileGlassHeader, OutlineSeg } from "../../components/v5/UniFiPrimitiv
 import {
   DesktopDriveBayGrid,
   DesktopDriveSlimSwitcher,
+  driveFormFactor,
   getDriveRootKey,
   isSystemOverlayDrive,
   MobileDriveSelector,
@@ -282,7 +283,10 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <span className="text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{tr("目录空间分析")}</span>
                       <span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-                        {usageRoot === "nvme" ? "NVMe M.2" : 'SATA 2.5"'}
+                        {(() => {
+                          const active = dataDrives.find((d) => getDriveRootKey(d) === usageRoot);
+                          return active ? driveFormFactor(active) : "—";
+                        })()}
                       </span>
                     </div>
                   }

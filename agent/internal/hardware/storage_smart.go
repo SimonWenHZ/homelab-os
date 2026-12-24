@@ -3,6 +3,7 @@ package hardware
 import (
 	"errors"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,10 +26,11 @@ type SmartAttr struct {
 
 // SmartReport is the JSON response served for a drive's S.M.A.R.T. query.
 type SmartReport struct {
-	Disk   string      `json:"disk"`
-	State  string      `json:"state"` // active | standby | unknown
-	Attrs  []SmartAttr `json:"attrs"`
-	ReadAt int64       `json:"readAt,omitempty"`
+	Disk      string      `json:"disk"`
+	State     string      `json:"state"` // active | standby | unknown
+	Attrs     []SmartAttr `json:"attrs"`
+	HealthPct *int        `json:"healthPct,omitempty"`
+	ReadAt    int64       `json:"readAt,omitempty"`
 }
 
 // SmartCache stores the most recent S.M.A.R.T. reading per disk.
@@ -37,19 +39,45 @@ type SmartCache struct {
 	last map[string]SmartReport
 }
 
-// SmartDevices maps the console's disk IDs to the physical devices configured for this site.
+// smartNode turns a tracked block device into the node smartctl should receive: an NVMe
+// namespace is read through its controller ("nvme0n1" -> "nvme0"), anything else as-is.
+func smartNode(dev string) string {
+	if ctrl := nvmeControllerName(dev); ctrl != "" {
+		return ctrl
+	}
+	return dev
+}
+
+// SmartDevices maps each configured block device to its /dev node.
+// Keys are the real kernel names ("sda", "nvme0") so the console can offer exactly the disks
+// this machine has. The legacy "nvme"/"sata" keys stay as aliases for old links.
 func SmartDevices(site *config.SiteConfig) map[string]string {
 	out := map[string]string{}
 	primary, secondary := TrackedBlockDevices(site)
-	if ctrl := nvmeControllerName(primary); ctrl != "" {
-		out["nvme"] = "/dev/" + ctrl
-	} else if primary != "" {
-		out["nvme"] = "/dev/" + primary
+	for _, dev := range []string{primary, secondary} {
+		if dev == "" {
+			continue
+		}
+		node := smartNode(dev)
+		out[dev] = "/dev/" + node
+		out[node] = "/dev/" + node
+	}
+	if primary != "" {
+		out["nvme"] = "/dev/" + smartNode(primary)
 	}
 	if secondary != "" {
-		out["sata"] = "/dev/" + secondary
+		out["sata"] = "/dev/" + smartNode(secondary)
 	}
 	return out
+}
+
+// SmartSpinKey returns the block device that spins down and must not be woken for a read.
+func SmartSpinKey(site *config.SiteConfig) string {
+	_, secondary := TrackedBlockDevices(site)
+	if secondary == "" {
+		return ""
+	}
+	return smartNode(secondary)
 }
 
 // ParseSmartAttrs parses ATA table lines or NVMe health lines from smartctl output.
@@ -80,7 +108,7 @@ func ParseSmartAttrs(out string) []SmartAttr {
 			}
 			attrs = append(attrs, SmartAttr{
 				ID:     id,
-				Name:   strings.ReplaceAll(f[1], "_", " "),
+				Name:   smartAttrName(id, strings.ReplaceAll(f[1], "_", " ")),
 				Value:  f[3],
 				Worst:  f[4],
 				Thresh: f[5],
@@ -94,6 +122,43 @@ func ParseSmartAttrs(out string) []SmartAttr {
 		}
 	}
 	return attrs
+}
+
+// smartAttrName replaces smartctl's "Unknown Attribute" placeholder with the ID so the
+// row is still readable when the vendor uses a private attribute.
+func smartAttrName(id int, name string) string {
+	lower := strings.ToLower(name)
+	if !strings.HasPrefix(lower, "unknown") {
+		return name
+	}
+	kind := "厂商专有属性"
+	if strings.Contains(lower, "ssd") {
+		kind = "厂商专有 SSD 属性"
+	}
+	return kind + " (ID " + strconv.Itoa(id) + ")"
+}
+
+// SmartHealthPct reads the vendor health/remaining-life attribute as a percentage.
+// ID 231 (SSD life left) and 233 (media wearout, inverted) are the common encodings.
+func SmartHealthPct(attrs []SmartAttr) *int {
+	for _, a := range attrs {
+		if a.ID != 231 && a.ID != 233 {
+			continue
+		}
+		fields := strings.Fields(a.Raw)
+		if len(fields) == 0 {
+			continue
+		}
+		n, err := strconv.Atoi(fields[0])
+		if err != nil || n < 0 || n > 100 {
+			continue
+		}
+		if a.ID == 233 {
+			n = 100 - n
+		}
+		return &n
+	}
+	return nil
 }
 
 // ParseDrivePower interprets hdparm -C output into active, standby, or unknown.
@@ -110,8 +175,10 @@ func ParseDrivePower(out string) string {
 
 // SmartDeps supplies runtime dependencies for HandleSmart.
 type SmartDeps struct {
-	Cache           *SmartCache
-	Devices         map[string]string // see SmartDevices
+	Cache   *SmartCache
+	Devices map[string]string // see SmartDevices
+	// SpinKey is the block device that must not be woken just to read attributes.
+	SpinKey         string
 	ProbeSlot       chan struct{}
 	Run             ToolExecFunc
 	ObserveSATAHeat func(temp float64)
@@ -130,11 +197,15 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "invalid disk")
 		return
 	}
+	// The console may ask by alias ("sata") or by real name ("sda"); the cache and the
+	// sleep guard must both see the kernel name, or an alias would bypass the guard.
+	key := path.Base(dev)
 	deps.Cache.mu.Lock()
-	cached, hit := deps.Cache.last[disk]
+	cached, hit := deps.Cache.last[key]
 	deps.Cache.mu.Unlock()
+	spin := deps.SpinKey != "" && key == deps.SpinKey
 	fresh := hit && time.Since(time.UnixMilli(cached.ReadAt)) < 5*time.Minute
-	if fresh && disk != "sata" {
+	if fresh && !spin {
 		httpx.WriteJSON(w, cached)
 		return
 	}
@@ -143,8 +214,8 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		return
 	}
 	defer func() { <-deps.ProbeSlot }()
-	rep := SmartReport{Disk: disk, State: "active", Attrs: []SmartAttr{}}
-	if disk == "sata" {
+	rep := SmartReport{Disk: key, State: "active", Attrs: []SmartAttr{}}
+	if spin {
 		out, err := deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "hdparm", Args: []string{"-C", dev}, Timeout: 3 * time.Second, MaxOut: 4096})
 		rep.State = "unknown"
 		if err == nil {
@@ -166,7 +237,7 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		}
 	}
 	args := []string{"-A", dev}
-	if disk == "sata" {
+	if spin {
 		args = []string{"-n", "standby", "-A", dev}
 	}
 	out, err := deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "smartctl", Args: args, Timeout: 10 * time.Second, MaxOut: 64 << 10})
@@ -183,7 +254,7 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		httpx.WriteAPIError(w, http.StatusBadGateway, httpx.CodeBadGateway, "未读到 S.M.A.R.T. 属性")
 		return
 	}
-	if disk == "sata" && deps.ObserveSATAHeat != nil {
+	if spin && deps.ObserveSATAHeat != nil {
 		// Use only an already requested reading from an awake disk.
 		for _, attr := range rep.Attrs {
 			if attr.ID == 194 {
@@ -197,12 +268,13 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 			}
 		}
 	}
+	rep.HealthPct = SmartHealthPct(rep.Attrs)
 	rep.ReadAt = time.Now().UnixMilli()
 	deps.Cache.mu.Lock()
 	if deps.Cache.last == nil {
 		deps.Cache.last = map[string]SmartReport{}
 	}
-	deps.Cache.last[disk] = rep
+	deps.Cache.last[key] = rep
 	deps.Cache.mu.Unlock()
 	httpx.WriteJSON(w, rep)
 }

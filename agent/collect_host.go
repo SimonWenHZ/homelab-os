@@ -87,10 +87,14 @@ func readWanIPv4() (string, bool) {
 }
 
 func (a *Agent) readSystem(conntrackTotal int) SystemTelemetry {
+	facts := hostFacts()
 	out := SystemTelemetry{
-		Host:          a.siteConfig().HostDisplayName(),
-		OSVersion:     a.life.osVersion,
-		KernelVersion: a.life.kernelVersion,
+		Host:           a.siteConfig().HostDisplayName(),
+		Model:          facts.model,
+		CPUModel:       facts.cpuModel,
+		NetControllers: facts.netCards,
+		OSVersion:      a.life.osVersion,
+		KernelVersion:  a.life.kernelVersion,
 	}
 	if conntrackTotal >= 0 {
 		v := conntrackTotal

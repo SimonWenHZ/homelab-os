@@ -35,10 +35,15 @@ type StorageMountsConfig struct {
 	PrimaryLabel   string `json:"primaryLabel,omitempty"`
 	SecondaryLabel string `json:"secondaryLabel,omitempty"`
 	OverlayLabel   string `json:"overlayLabel,omitempty"`
-	PrimaryRole    string `json:"primaryRole,omitempty"`
-	SecondaryRole  string `json:"secondaryRole,omitempty"`
-	OverlayRole    string `json:"overlayRole,omitempty"`
-	RouterDataDir  string `json:"routerDataDir,omitempty"`
+	// FormFactor is free text the operator writes for the physical bay, e.g. "M.2 2280 SATA".
+	// It is shown verbatim instead of guessing the shape from the bus type.
+	PrimaryFormFactor   string `json:"primaryFormFactor,omitempty"`
+	SecondaryFormFactor string `json:"secondaryFormFactor,omitempty"`
+	OverlayFormFactor   string `json:"overlayFormFactor,omitempty"`
+	PrimaryRole         string `json:"primaryRole,omitempty"`
+	SecondaryRole       string `json:"secondaryRole,omitempty"`
+	OverlayRole         string `json:"overlayRole,omitempty"`
+	RouterDataDir       string `json:"routerDataDir,omitempty"`
 }
 
 // ProbeTargets configures guardian connectivity, DNS, and primary ICMP/WAN health probes.
@@ -91,6 +96,9 @@ func (s *SiteConfig) normalizeStorage() {
 	sm.PrimaryLabel = strings.TrimSpace(sm.PrimaryLabel)
 	sm.SecondaryLabel = strings.TrimSpace(sm.SecondaryLabel)
 	sm.OverlayLabel = strings.TrimSpace(sm.OverlayLabel)
+	sm.PrimaryFormFactor = strings.TrimSpace(sm.PrimaryFormFactor)
+	sm.SecondaryFormFactor = strings.TrimSpace(sm.SecondaryFormFactor)
+	sm.OverlayFormFactor = strings.TrimSpace(sm.OverlayFormFactor)
 	sm.PrimaryRole = strings.TrimSpace(sm.PrimaryRole)
 	sm.SecondaryRole = strings.TrimSpace(sm.SecondaryRole)
 	sm.OverlayRole = strings.TrimSpace(sm.OverlayRole)

@@ -275,6 +275,7 @@ Percentage Used:                    3%
 	deps := SmartDeps{
 		Cache:     cache,
 		Devices:   map[string]string{"nvme": "/dev/nvme0", "sata": "/dev/sda"},
+		SpinKey:   "sda",
 		ProbeSlot: slot,
 		Run: func(ctx context.Context, cmd ToolCmd) ([]byte, error) {
 			if cmd.Name == "hdparm" {

@@ -111,31 +111,42 @@ type TrafficTotals struct {
 	Proxy uint64 `json:"proxy"`
 }
 
+// NetControllerTelemetry groups the wired Ethernet controllers found on the PCI bus.
+// It replaces any guess about the board's NIC array with what the kernel enumerates.
+type NetControllerTelemetry struct {
+	Vendor string `json:"vendor"`
+	Chip   string `json:"chip"`
+	Count  int    `json:"count"`
+}
+
 type SystemTelemetry struct {
-	Host           string               `json:"host"`
-	OSVersion      string               `json:"osVersion"`
-	KernelVersion  string               `json:"kernelVersion"`
-	CPUPct         *float64             `json:"cpuPct"`
-	CPUCores       [4]*float64          `json:"cpuCores"`
-	MemUsedGB      *float64             `json:"memUsedGb"`
-	MemTotalGB     *float64             `json:"memTotalGb"`
-	UptimeSec      int64                `json:"uptimeSec"`
-	TempC          *float64             `json:"tempC"`
-	CPUPowerW      *float64             `json:"cpuPowerW,omitempty"`
-	Load1          *float64             `json:"load1"`
-	LanIP          string               `json:"lanIp,omitempty"`
-	WanIP          string               `json:"wanIp"`
-	WanAddress     *WANAddressSummary   `json:"wanAddress,omitempty"`
-	WanISP         string               `json:"wanIsp,omitempty"`
-	WanASN         string               `json:"wanAsn,omitempty"`
-	WanCarrierID   string               `json:"wanCarrierId,omitempty"`
-	WanOnline      bool                 `json:"wanOnline"`
-	WanLatencyMs   *float64             `json:"wanLatencyMs"`       // to a public host
-	WanHopMs       *float64             `json:"wanHopMs,omitempty"` // to the carrier gateway
-	ConntrackCount *int                 `json:"conntrackCount"`
-	FanRPM         *int                 `json:"fanRpm"`
-	Fan            *FanTelemetry        `json:"fan,omitempty"`
-	HardwareIO     *HardwareIOTelemetry `json:"hardwareIo,omitempty"`
+	Host           string                   `json:"host"`
+	Model          string                   `json:"model,omitempty"`
+	CPUModel       string                   `json:"cpuModel,omitempty"`
+	NetControllers []NetControllerTelemetry `json:"netControllers,omitempty"`
+	OSVersion      string                   `json:"osVersion"`
+	KernelVersion  string                   `json:"kernelVersion"`
+	CPUPct         *float64                 `json:"cpuPct"`
+	CPUCores       [4]*float64              `json:"cpuCores"`
+	MemUsedGB      *float64                 `json:"memUsedGb"`
+	MemTotalGB     *float64                 `json:"memTotalGb"`
+	UptimeSec      int64                    `json:"uptimeSec"`
+	TempC          *float64                 `json:"tempC"`
+	CPUPowerW      *float64                 `json:"cpuPowerW,omitempty"`
+	Load1          *float64                 `json:"load1"`
+	LanIP          string                   `json:"lanIp,omitempty"`
+	WanIP          string                   `json:"wanIp"`
+	WanAddress     *WANAddressSummary       `json:"wanAddress,omitempty"`
+	WanISP         string                   `json:"wanIsp,omitempty"`
+	WanASN         string                   `json:"wanAsn,omitempty"`
+	WanCarrierID   string                   `json:"wanCarrierId,omitempty"`
+	WanOnline      bool                     `json:"wanOnline"`
+	WanLatencyMs   *float64                 `json:"wanLatencyMs"`       // to a public host
+	WanHopMs       *float64                 `json:"wanHopMs,omitempty"` // to the carrier gateway
+	ConntrackCount *int                     `json:"conntrackCount"`
+	FanRPM         *int                     `json:"fanRpm"`
+	Fan            *FanTelemetry            `json:"fan,omitempty"`
+	HardwareIO     *HardwareIOTelemetry     `json:"hardwareIo,omitempty"`
 }
 
 type PortTelemetry struct {
@@ -150,19 +161,23 @@ type PortTelemetry struct {
 }
 
 type DiskTelemetry struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Model      string   `json:"model"`
-	Mount      string   `json:"mount"`
-	Device     string   `json:"device"`
-	Filesystem string   `json:"filesystem"`
-	Role       string   `json:"role"`
-	UsedGB     float64  `json:"usedGb"`
-	TotalGB    float64  `json:"totalGb"`
-	TempC      float64  `json:"tempC"`
-	ReadMBs    *float64 `json:"readMBs,omitempty"` // nil until measured
-	WriteMBs   *float64 `json:"writeMBs,omitempty"`
-	State      string   `json:"state"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Model      string `json:"model"`
+	Mount      string `json:"mount"`
+	Device     string `json:"device"`
+	Filesystem string `json:"filesystem"`
+	Role       string `json:"role"`
+	// FormFactor is the physical shape configured for this bay (site.json), never inferred.
+	FormFactor string `json:"formFactor,omitempty"`
+	// SmartKey is the block device basename the S.M.A.R.T. endpoint expects.
+	SmartKey string   `json:"smartKey,omitempty"`
+	UsedGB   float64  `json:"usedGb"`
+	TotalGB  float64  `json:"totalGb"`
+	TempC    float64  `json:"tempC"`
+	ReadMBs  *float64 `json:"readMBs,omitempty"` // nil until measured
+	WriteMBs *float64 `json:"writeMBs,omitempty"`
+	State    string   `json:"state"`
 }
 
 type ClientTelemetry struct {

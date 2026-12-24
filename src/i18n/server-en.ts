@@ -266,6 +266,8 @@ export const SERVER_EN: Record<string, string> = {
   "usage-cache.json 已损坏并备份，为防止覆盖历史记录已拒绝写入": "usage-cache.json is corrupt and was backed up. Writing is refused to protect history.",
   "已有扫描在进行": "A scan is already running",
   "无效路径": "Invalid path",
+  "厂商专有属性": "Vendor-specific attribute",
+  "厂商专有 SSD 属性": "Vendor-specific SSD attribute",
   "扫描会唤醒机械盘，需要确认": "Scanning wakes the hard disk. Confirmation needed.",
   "磁盘未挂载": "Disk is not mounted",
   "目录空间扫描": "Folder space scan",

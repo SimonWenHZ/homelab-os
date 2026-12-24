@@ -1,5 +1,6 @@
 import { tr } from "../../i18n/index.ts";
 import type { FanTelemetry, NetworkSnapshot, StorageDrive } from "../../types/network";
+import { netArrayText } from "../../engine/routerIdentity.ts";
 import { fmtGb, fmtUptimeZh } from "../../components/v5/UniFiPrimitives";
 
 export function HardwareSpecsCard({
@@ -56,7 +57,7 @@ export function HardwareSpecsCard({
       value: fan?.vrmTempC ? `${fan.vrmTempC}°C` : "—",
       tone: (fan?.vrmTempC ?? 0) >= 65 ? "text-[var(--u5-warn)]" : "text-[var(--u5-ink)]",
     },
-    { label: tr("NVMe 固态"), value: nvmeDrive?.tempC ? `${nvmeDrive.tempC}°C` : "—", tone: "text-[var(--u5-ok)]" },
+    { label: tr("固态"), value: nvmeDrive?.tempC ? `${nvmeDrive.tempC}°C` : "—", tone: "text-[var(--u5-ok)]" },
     {
       label: tr("PWM 占空比"),
       value:
@@ -178,9 +179,9 @@ export function HardwareSpecsCard({
 
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-[length:var(--u5-fs-sm)] min-[380px]:grid-cols-2 md:gap-x-6">
           {[
-            [tr("处理器"), snap.router.cpuModel],
-            [tr("温控芯片"), fan?.chip || "ITE IT8784E"],
-            [tr("网卡阵列"), "Intel I226-V × 6"],
+            [tr("处理器"), snap.router.cpuModel || "—"],
+            [tr("温控芯片"), fan?.chip || "—"],
+            [tr("网卡阵列"), netArrayText(snap.router.netControllers)],
             [tr("温控阈值"), fan ? tr("{0}°C 起转 / {1}°C 满速", fan.autoStartC, fan.autoFullC) : "40°C / 75°C"],
           ].map(([label, value]) => (
             <div key={label} className="flex min-w-0 flex-col gap-1 border-b border-[var(--u5-hairline)] py-1.5 md:flex-row md:items-center md:justify-between md:gap-2">

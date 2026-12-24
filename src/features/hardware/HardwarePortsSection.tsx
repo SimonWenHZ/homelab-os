@@ -73,10 +73,10 @@ export function HardwarePortsSection({
       {!compact && (
         <div className="flex flex-col gap-0.5">
           <span className="whitespace-nowrap text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">
-            BKHD H31XF-N150
+            {snap.router.model || tr("机型未上报")}
           </span>
           <div className="u5-mono truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-            {snap.router.cpuModel} / {snap.router.osVersion}
+            {snap.router.cpuModel || tr("处理器未上报")} / {snap.router.osVersion}
           </div>
         </div>
       )}

@@ -186,6 +186,7 @@ func stringOrDefault(v, fallback string) string {
 
 type diskTargetSpec struct {
 	id, name, model, mount, dev, fs, role string
+	formFactor, smartKey                  string
 	tempC                                 float64
 	state                                 string
 }
@@ -210,21 +211,24 @@ func buildDiskTargets(site *config.SiteConfig, nvmeTemp, sataTemp float64, sataS
 		targets = append(targets, diskTargetSpec{
 			id: "nvme-docker", name: stringOrDefault(site.StorageMounts.PrimaryLabel, "主应用数据盘"), model: nvmeModel,
 			mount: priMount, dev: priDev, fs: stringOrDefault(site.StorageMounts.PrimaryFS, "ext4"),
-			role: site.StorageMounts.PrimaryRole, tempC: nvmeTemp, state: "active",
+			role: site.StorageMounts.PrimaryRole, formFactor: site.StorageMounts.PrimaryFormFactor,
+			smartKey: priBase, tempC: nvmeTemp, state: "active",
 		})
 	}
 	if secMount != "" {
 		targets = append(targets, diskTargetSpec{
 			id: "sata-data", name: stringOrDefault(site.StorageMounts.SecondaryLabel, "辅助数据盘"), model: sataModel,
 			mount: secMount, dev: secDev, fs: stringOrDefault(site.StorageMounts.SecondaryFS, "exFAT"),
-			role: site.StorageMounts.SecondaryRole, tempC: sataTemp, state: sataState,
+			role: site.StorageMounts.SecondaryRole, formFactor: site.StorageMounts.SecondaryFormFactor,
+			smartKey: secBase, tempC: sataTemp, state: sataState,
 		})
 	}
 	if ovlMount != "" {
 		targets = append(targets, diskTargetSpec{
 			id: "nvme-overlay", name: stringOrDefault(site.StorageMounts.OverlayLabel, "系统 Overlay"), model: nvmeModel,
 			mount: ovlMount, dev: ovlDev, fs: stringOrDefault(site.StorageMounts.OverlayFS, "ext4"),
-			role: site.StorageMounts.OverlayRole, tempC: nvmeTemp, state: "active",
+			role: site.StorageMounts.OverlayRole, formFactor: site.StorageMounts.OverlayFormFactor,
+			smartKey: config.BlockBaseName(ovlDev), tempC: nvmeTemp, state: "active",
 		})
 	}
 	return targets
@@ -243,6 +247,10 @@ func SampleDiskIO(site *config.SiteConfig, now time.Time, prev map[string]DiskIO
 func ReadDisks(site *config.SiteConfig, sataState string, sataLastIO time.Time, rates map[string]DiskIORate, onNVMeTemp func(float64)) []model.DiskTelemetry {
 	priBase := config.BlockBaseName(site.PrimaryBlockDevice())
 	nvmeTemp := ReadNVMeTempC(priBase)
+	if nvmeTemp == 0 {
+		// An M.2 SATA SSD reports through drivetemp, not through the NVMe controller hwmon.
+		nvmeTemp = ReadSataDriveTempC(priBase)
+	}
 	if nvmeTemp > 0 && onNVMeTemp != nil {
 		onNVMeTemp(nvmeTemp)
 	}
@@ -289,6 +297,8 @@ func ReadDisks(site *config.SiteConfig, sataState string, sataLastIO time.Time, 
 			Device:     t.dev,
 			Filesystem: t.fs,
 			Role:       t.role,
+			FormFactor: t.formFactor,
+			SmartKey:   t.smartKey,
 			TotalGB:    sysx.Round1(totalBytes / (1024 * 1024 * 1024)),
 			UsedGB:     sysx.Round1(usedBytes / (1024 * 1024 * 1024)),
 			TempC:      t.tempC,
