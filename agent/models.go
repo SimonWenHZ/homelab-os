@@ -19,6 +19,10 @@ type (
 	HostServiceTelemetry = model.HostServiceTelemetry
 	SQMTelemetry         = model.SQMTelemetry
 	FanTelemetry         = model.FanTelemetry
+	ChassisSpec          = model.ChassisSpec
+	ChassisPort          = model.ChassisPort
+	ChassisSide          = model.ChassisSide
+	ChassisSideEntry     = model.ChassisSideEntry
 	RadioTelemetry       = model.RadioTelemetry
 	APNodeTelemetry      = model.APNodeTelemetry
 	TelemetrySnapshot    = model.TelemetrySnapshot

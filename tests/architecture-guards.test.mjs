@@ -246,6 +246,7 @@ test("ARCH11: zero Tailwind palette bypasses, zero bg-gradient-*, zero default r
   const hexOffenders = [];
   const HEX_ASSET_ALLOWLIST = new Set([
     "components/ChassisLead.tsx",
+    "components/ChassisSpec.tsx",
     "components/ContainerLogo.tsx",
     "components/FanRotor.tsx",
     "components/HardwareGlyph.tsx",

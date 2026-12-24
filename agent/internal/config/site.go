@@ -92,6 +92,8 @@ type SiteConfig struct {
 	// front-panel USB ports and the onboard USB devices.
 	FanSim   *FanSim  `json:"fanSim,omitempty"`
 	IOLayout IOLayout `json:"ioLayout,omitempty"`
+	// Chassis drives the enclosure drawing; nil keeps the built-in reference box.
+	Chassis *Chassis `json:"chassis,omitempty"`
 
 	// EscapeInterface is an out-of-band management port that device restrictions never cover.
 	EscapeInterface string                   `json:"escapeInterface,omitempty"`

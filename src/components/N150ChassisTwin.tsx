@@ -10,9 +10,10 @@ import {
   IconRotateCcw as RotateCcw,
   IconZap as Zap,
 } from "./v5/KubaiIcons";
-import type { EthernetPort, HardwareIOTelemetry, NetworkSnapshot } from "../types/network";
+import type { ChassisSpec, EthernetPort, HardwareIOTelemetry, NetworkSnapshot } from "../types/network";
 import { FanControlCard } from "./FanControlCard";
-import { N150Chassis, frontKeys, rearKeys, type Perspective } from "./N150Chassis";
+import { N150Chassis, frontKeysOf, rearKeysOf, type Perspective } from "./N150Chassis";
+import { SpecPortIcon } from "./ChassisSpec";
 import {
   ExplodedInspector,
   N150ExplodedView,
@@ -59,15 +60,16 @@ export function portLoad(p?: EthernetPort): "idle" | "active" | "busy" | "hot" |
   return share >= 0.85 ? "hot" : share >= 0.5 ? "busy" : peak >= 0.1 ? "active" : "idle";
 }
 
-function RearPorts({ ports, active, select, downstream }: {
+function RearPorts({ ports, active, select, downstream, spec }: {
   ports: EthernetPort[];
   active: string;
   select: (id: string) => void;
   downstream?: Record<string, NetworkSnapshot["clients"]>;
+  spec?: ChassisSpec;
 }) {
   return (
     <div className="bk-ports" role="group" aria-label={tr("以太网端口")}>
-      {rearKeys.slice(1).map(id => {
+      {rearKeysOf(spec).slice(1).map(id => {
         const port = ports.find(p => p.id === id);
         const up = isUp(port);
         const link = up ? speed(port?.speedMbps) : port ? tr("未连接") : "—";
@@ -222,7 +224,9 @@ function frontValue(id: string, io?: HardwareIOTelemetry) {
       return "Micro-SIM";
     default: {
       const d = io?.usbDevices.find((d) => d.portLabel === id);
-      const slot = io && [...io.usb2Slots, ...io.usb3Slots].find((s) => s.portLabel === id);
+      const slots = io ? [...io.usb2Slots, ...io.usb3Slots] : [];
+      const index = id.startsWith("USB") ? Number(id.match(/(\d+)/)?.[1] ?? "0") - 1 : -1;
+      const slot = slots.find((s) => s.portLabel === id) ?? (index >= 0 ? slots[index] : undefined);
       return d ? usbSpeed(d.speedMbps) : slot?.state === "empty" ? tr("空闲") : "—";
     }
   }
@@ -242,20 +246,26 @@ function frontBounds(id: string) {
   return "-23 -22 46 44";
 }
 
-export function FrontPorts({active,select,io,artPrefix}: {
+export function FrontPorts({active,select,io,artPrefix,spec,ports=[]}: {
   active: string; select: (id: string) => void; io?: HardwareIOTelemetry; artPrefix: string;
+  spec?: ChassisSpec; ports?: EthernetPort[];
 }) {
   return (
     <div className="bk-front" role="group" aria-label={tr("正面接口")}>
-      {frontKeys.map((id, i) => {
-        const label = frontLabels[id] ?? id.replace(/^USB (\d)\.0 #/, "USB$1-");
+      {frontKeysOf(spec).map((id, i) => {
+        const label = frontLabels[id] ?? (spec ? id : id.replace(/^USB (\d)\.0 #/, "USB$1-"));
         const value = frontValue(id, io);
+        const configured = spec?.front.find(p => p.id === id);
         return (
           <button key={id} type="button" aria-pressed={id === active}
             aria-label={`${id} / ${value}`} title={`${id} / ${value}`} onClick={() => select(id)}>
-            <svg className="bk-io" viewBox={frontBounds(id)} aria-hidden="true" fill="#f4f5f6">
-              <use href={`#${artPrefix}-${i}`} />
-            </svg>
+            {configured ? (
+              <SpecPortIcon p={configured} ports={ports} io={io} online />
+            ) : (
+              <svg className="bk-io" viewBox={frontBounds(id)} aria-hidden="true" fill="#f4f5f6">
+                <use href={`#${artPrefix}-${i}`} />
+              </svg>
+            )}
             <strong>{label}</strong>
           </button>
         );
@@ -274,9 +284,10 @@ export function FrontInspector({ id, io }: { id: string; io?: HardwareIOTelemetr
     HDMI: "HDMI",
     DP: "DisplayPort",
     CONSOLE: tr("RJ45 串口"),
+    MIC: tr("麦克风"),
   };
   const extra: Record<string, string> = {
-    HDD: "NVMe + SATA",
+    HDD: "",
     "AT / ATX2": tr("照片记录"),
     HDMI: "HDMI-A-1",
     DP: "DP-1",
@@ -321,9 +332,10 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
   const [{view, manual}, setCamera] = useState<{view: TwinView; manual: boolean}>({view: "rear", manual: false});
   const [rear, setRear] = useState("ETH0");
   const artPrefix = useId().replace(/:/g, "");
+  const spec = snap.router.chassis;
   const [front, setFront] = useState("HDD");
   function pickSocket(id: string) {
-    const side = rearKeys.includes(id) ? "rear" : "front";
+    const side = rearKeysOf(spec).includes(id) ? "rear" : "front";
     setCamera(current => current.view === side ? current : {view: side, manual: true});
     if (side === "rear") setRear(id);
     else setFront(id);
@@ -449,13 +461,14 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
               manual={manual}
               onCamera={(view, manual) => setCamera({view, manual})}
               artPrefix={artPrefix}
+              chassis={spec}
               select={pickSocket}
             />
           )}
         </div>
         {view === "rear" ? (
           <>
-            <RearPorts ports={ports} active={rear} select={setRear} downstream={downstream} />
+            <RearPorts ports={ports} active={rear} select={setRear} downstream={downstream} spec={spec} />
             {rear === "DC-12V" ? (
               <div className="bk-inspector">
                 <div className="bk-line">
@@ -471,7 +484,7 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
           </>
         ) : view === "front" ? (
           <>
-            <FrontPorts active={front} select={setFront} io={io} artPrefix={artPrefix} />
+            <FrontPorts active={front} select={setFront} io={io} artPrefix={artPrefix} spec={spec} ports={ports} />
             <FrontInspector id={front} io={io} />
           </>
         ) : view === "top" ? (

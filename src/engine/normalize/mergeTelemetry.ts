@@ -102,6 +102,7 @@ export function mergeLiveTelemetry(
     fanRpm: sys.fan?.available === false ? undefined : finiteNum(sys.fanRpm) ?? finiteNum(sys.fan?.rpm),
     fan: sys.fan,
     hardwareIo: sys.hardwareIo,
+    chassis: sys.chassis,
     cpuPowerW: finiteNum(sys.cpuPowerW),
     powerWatts: finiteNum(sys.cpuPowerW),
     wan1DownMbps: downMbps,

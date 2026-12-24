@@ -1,6 +1,6 @@
 import { tr } from "../i18n/index.ts";
 import { N150Chassis } from "./N150Chassis";
-import type { DeviceKind, EthernetPort } from "../types/network";
+import type { ChassisSpec, DeviceKind, EthernetPort } from "../types/network";
 
 export type GlyphKind =
   | "isp"
@@ -173,10 +173,12 @@ const RD15_GEOM = (() => {
 export function HardwareGlyph({
   kind,
   ports,
+  chassis,
   size = "md",
 }: {
   kind: GlyphKind;
   ports?: EthernetPort[];
+  chassis?: ChassisSpec;
   size?: "xs" | "sm" | "md" | "lg";
 }) {
   const isWideGateway = kind === "gateway";
@@ -220,7 +222,7 @@ export function HardwareGlyph({
         );
 
       case "gateway":
-        return <N150Chassis size={{xs:27, sm:35, md:86, lg:132}[size]} ports={ports} />;
+        return <N150Chassis size={{xs:27, sm:35, md:86, lg:132}[size]} ports={ports} chassis={chassis} />;
 
       case "ap":
       case "router-ap":

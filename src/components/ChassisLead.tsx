@@ -68,7 +68,7 @@ export const ChassisLead = memo(function ChassisLead({
   const side = kind === "usb-a" ? -1 : 1;
   const collar = kind === "rj45" ? 18 : 0;
   const px = (x - 480) * side;
-  const py = (y - 303) * panelScaleY;
+  const py = (y - 303) * panelScaleY();
   const pz = side * (shell.depth / 2 + length);
   const preProjected = staticProject
     ? projectCord(staticProject.project, px, py, pz, side, spread)

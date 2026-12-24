@@ -258,7 +258,7 @@ export function OverviewWanSection({
           title={tr("查看硬件与物理网口")}
         >
           <div className="flex h-[122px] w-full items-center justify-center">
-            <N150Chassis size={212} leads ports={snap.ports} />
+            <N150Chassis size={212} leads ports={snap.ports} chassis={snap.router.chassis} />
           </div>
           <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
             {tr("运行 {0}", fmtUptimeZh(snap.router.uptimeSec))}

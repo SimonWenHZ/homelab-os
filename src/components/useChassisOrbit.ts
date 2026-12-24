@@ -9,9 +9,30 @@ const lens = 2550;
 const clampPitch = (pitch: number) => Math.max(0, Math.min(90, pitch));
 
 // The origin is at the centre of the enclosure. Dimensions use the faceplate's SVG units.
-export const shell = { width: 896, height: 260, depth: 610, corner: 44 };
+// The reference box keeps the ratio of the original industrial case; a chassis block in
+// site.json swaps in the real millimetre ratio, so the drawing is never a stretched guess.
+export type Shell = { width: number; height: number; depth: number; corner: number };
+export const referenceShell: Shell = { width: 896, height: 260, depth: 610, corner: 44 };
+export let shell: Shell = { ...referenceShell };
 
-export const panelScaleY = shell.height / 236;
+/** Points the shared camera at a box of the given millimetre size. Width keeps the 896-unit scale. */
+export function setShellMm(widthMm: number, depthMm: number, heightMm: number, cornerMm: number) {
+  const width = referenceShell.width;
+  const k = widthMm > 0 ? width / widthMm : 1;
+  const depth = depthMm > 0 ? depthMm * k : referenceShell.depth;
+  shell = {
+    width,
+    height: heightMm > 0 ? heightMm * k : referenceShell.height,
+    depth,
+    // The radius is measured in the plan view, so it may use up to half the smaller
+    // footprint — a chassis with well-rounded vertical edges must not be clamped to
+    // the reference box's lid round-over.
+    corner: cornerMm > 0 ? Math.min(cornerMm * k, Math.min(width, depth) * 0.45) : referenceShell.corner,
+  };
+}
+
+/** Faceplate units (a 236-unit tall face) to pixels for the current box height. */
+export const panelScaleY = () => shell.height / 236;
 
 export function presetPose(view: Perspective, yaw: number): Pose {
   const origin = view === "front" ? 180 : 0;
@@ -44,14 +65,13 @@ export function orbitPose(start: Pose, dx: number, dy: number, width: number, he
 
 // A diagonal top view exposes the whole space diagonal. Bound that and
 // the outermost lead (DC plug plus hanging cable), including perspective foreshortening.
-const rawBodyDiameter = Math.hypot(shell.width, shell.height, shell.depth);
-const rawWiredDiameter = Math.max(rawBodyDiameter, 2 * Math.hypot(320, 155, shell.depth / 2 + 145));
+const rawBodyDiameter = () => Math.hypot(shell.width, shell.height, shell.depth);
+const rawWiredDiameter = () =>
+  Math.max(rawBodyDiameter(), 2 * Math.hypot(320, 155, shell.depth / 2 + 145));
 const perspectiveEnvelope = (diameter: number) =>
   diameter / Math.sqrt(1 - (diameter / (2 * lens)) ** 2);
-const bodyDiameter = perspectiveEnvelope(rawBodyDiameter);
-const wiredDiameter = perspectiveEnvelope(rawWiredDiameter);
 export function stableOrbitScale(width: number, height: number, withLeads = true) {
-  const diameter = withLeads ? wiredDiameter : bodyDiameter;
+  const diameter = perspectiveEnvelope(withLeads ? rawWiredDiameter() : rawBodyDiameter());
   return Math.max(0.01, Math.min(Math.min(width, height) / diameter, 0.36));
 }
 
@@ -137,6 +157,18 @@ export function useChassisOrbit(view: Perspective, manual: boolean, onCamera: (v
     if (!body.current || width < 16 || height < 16) return;
     const {transform, project} = framePose(next, width, height, true, stableOrbitScale(width, height));
     body.current.style.transform = transform;
+    // Walls are flat planes in one preserve-3d context, so a wall turned away from the
+    // camera still paints straight across the slab and cannot be clipped by it. The pose
+    // is known here, so whatever faces away is dropped instead of fought with.
+    body.current.dataset.facing = visibleFace(next);
+    const cy = Math.cos(next.yaw * rad), sy = Math.sin(next.yaw * rad);
+    const cp = Math.cos(next.pitch * rad);
+    const toward = (face: string) =>
+      cp * (face === "rear" ? cy : face === "front" ? -cy : face === "left" ? -sy : face === "right" ? sy : 1);
+    for (const wall of body.current.querySelectorAll<HTMLElement>("[data-face]")) {
+      const face = wall.dataset.face!;
+      if (face !== "top") wall.style.visibility = toward(face) > 1e-3 ? "" : "hidden";
+    }
     for (const cord of body.current.querySelectorAll<SVGSVGElement>(".bk-cord")) {
       const {x, y, z, side, spread} = cord.dataset;
       const {d, end} = projectCord(project, Number(x), Number(y), Number(z), Number(side), Number(spread));

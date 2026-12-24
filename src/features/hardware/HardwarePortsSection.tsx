@@ -59,7 +59,8 @@ export function HardwarePortsSection({
 }) {
   const [chassisView, setChassisView] = useState<Perspective>("rear");
   const [chassisManual, setChassisManual] = useState(false);
-  const [selectedFrontPort, setSelectedFrontPort] = useState<string>("HDMI");
+  const chassis = snap.router.chassis;
+  const [selectedFrontPort, setSelectedFrontPort] = useState<string>(chassis?.front[0]?.id ?? "HDMI");
 
   const peakUp = activePortChart.up.length > 0 ? Math.max(...activePortChart.up) : 0;
   const peakDown = activePortChart.down.length > 0 ? Math.max(...activePortChart.down) : 0;
@@ -97,6 +98,7 @@ export function HardwarePortsSection({
           }}
           ports={ports}
           io={snap.router.hardwareIo}
+          chassis={snap.router.chassis}
           online={true}
           rpm={fan?.rpm ?? snap.router.fanRpm}
         />
@@ -110,10 +112,12 @@ export function HardwarePortsSection({
               select={setSelectedFrontPort}
               io={snap.router.hardwareIo}
               artPrefix="hw-front"
+              spec={chassis}
+              ports={ports}
             />
           </div>
         ) : (
-          <div className="grid min-h-[84px] w-full grid-cols-6 items-center gap-1.5 lg:hidden" role="group" aria-label={tr("背面 6 口 2.5G 物理网口")}>
+          <div className="grid min-h-[84px] w-full grid-cols-6 items-center gap-1.5 lg:hidden" role="group" aria-label={tr("物理网口")}>
             {ports.map((p) => {
               const isSelected = activePort?.id === p.id;
               const up = p.status !== "down";

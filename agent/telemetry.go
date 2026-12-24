@@ -156,6 +156,7 @@ func (a *Agent) publishTelemetryLocked() {
 	// active UI, including the first cache miss after waking up.
 	if a.uiActive() {
 		sys.HardwareIO = a.sub.hardware.readHardwareIO(a.siteConfig())
+		sys.Chassis = chassisSpec(a.siteConfig())
 		if a.sub.fan != nil {
 			sys.Fan = a.sub.fan.Read()
 			if !sys.Fan.Available {
@@ -659,6 +660,37 @@ func describeContainers(site *config.SiteConfig, list []DockerTelemetry) []Docke
 		out[i] = c
 	}
 	return out
+}
+
+// chassisSpec mirrors the site's chassis block for the drawing. Dimensions are
+// filled in so the renderer never divides by zero on a half-written block.
+func chassisSpec(site *config.SiteConfig) *ChassisSpec {
+	if site == nil || site.Chassis == nil {
+		return nil
+	}
+	c := site.Chassis
+	w, d, h, corner := c.Dimensions()
+	spec := &ChassisSpec{
+		Model: c.Model, Plate: c.Plate, WidthMm: w, DepthMm: d, HeightMm: h,
+		CornerMm: corner, Louvres: c.Louvres, Cooling: c.Cooling,
+	}
+	port := func(p config.ChassisPort) ChassisPort {
+		return ChassisPort{ID: p.ID, Kind: p.Kind, X: p.X, Y: p.Y, Label: p.Label, Rotate: p.Rotate}
+	}
+	for _, p := range c.Front.Ports {
+		spec.Front = append(spec.Front, port(p))
+	}
+	for _, p := range c.Rear.Ports {
+		spec.Rear = append(spec.Rear, port(p))
+	}
+	for _, side := range c.Sides {
+		entry := ChassisSide{Side: side.Side}
+		for _, f := range side.Features {
+			entry.Features = append(entry.Features, ChassisSideEntry{Kind: f.Kind, At: f.At, Count: f.Count})
+		}
+		spec.Sides = append(spec.Sides, entry)
+	}
+	return spec
 }
 
 // simFan builds the fixed fan reading configured for a chassis with no fan controller.

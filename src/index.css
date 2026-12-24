@@ -113,6 +113,17 @@ summary,
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+/* The plate is silkscreen on the lid: seen from the far side it would read mirrored,
+   so the pre-rotated copy takes over there. */
+.bk-orbit [data-plate="down"] {
+  display: none;
+}
+.bk-orbit[data-facing="front"] [data-plate="up"] {
+  display: none;
+}
+.bk-orbit[data-facing="front"] [data-plate="down"] {
+  display: block;
+}
 .bk-shadow {
   pointer-events: none;
   border-radius: 8%;
@@ -135,6 +146,14 @@ summary,
     linear-gradient(90deg, #101114, transparent 4%, transparent 96%, #101114),
     repeating-linear-gradient(#121316 0 5px, #46474a 5px 7px, #2a2b2e 7px 16px, #18191b 16px 18px);
   border-block: 6px solid #28292c;
+}
+/* One facet of a quarter-cylinder corner: same vertical fall-off as the panels it joins,
+   so the eight strips read as a continuous rounded edge. */
+.bk-facet {
+  pointer-events: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: linear-gradient(180deg, #33353a 0 1.4%, #1d1f24 1.4% 12%, #0c0d0f 100%);
 }
 
 @keyframes status-halo {

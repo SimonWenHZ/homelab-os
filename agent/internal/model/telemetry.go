@@ -151,6 +151,47 @@ type SystemTelemetry struct {
 	FanRPM         *int                     `json:"fanRpm"`
 	Fan            *FanTelemetry            `json:"fan,omitempty"`
 	HardwareIO     *HardwareIOTelemetry     `json:"hardwareIo,omitempty"`
+	// Chassis is the enclosure the drawing must show, straight from site.json.
+	Chassis *ChassisSpec `json:"chassis,omitempty"`
+}
+
+// ChassisSpec is the enclosure geometry and panel layout handed to the drawing.
+// Every length is millimetres measured on the real case.
+type ChassisSpec struct {
+	Model    string         `json:"model,omitempty"`
+	Plate    string         `json:"plate,omitempty"`
+	WidthMm  float64        `json:"widthMm"`
+	DepthMm  float64        `json:"depthMm"`
+	HeightMm float64        `json:"heightMm"`
+	CornerMm float64        `json:"cornerMm"`
+	Louvres  int            `json:"louvres,omitempty"`
+	Cooling  string         `json:"cooling,omitempty"`
+	Front    []ChassisPort  `json:"front"`
+	Rear     []ChassisPort  `json:"rear"`
+	Sides    []ChassisSide  `json:"sides,omitempty"`
+}
+
+// ChassisPort is one connector or lamp on an end panel.
+type ChassisPort struct {
+	ID     string  `json:"id"`
+	Kind   string  `json:"kind"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Label  string  `json:"label,omitempty"`
+	Rotate bool    `json:"rotate,omitempty"`
+}
+
+// ChassisSide lists the openings carved into a long side, front to back.
+type ChassisSide struct {
+	Side     string             `json:"side"`
+	Features []ChassisSideEntry `json:"features,omitempty"`
+}
+
+// ChassisSideEntry is one opening on a side panel.
+type ChassisSideEntry struct {
+	Kind  string  `json:"kind"`
+	At    float64 `json:"at"`
+	Count int     `json:"count,omitempty"`
 }
 
 type PortTelemetry struct {

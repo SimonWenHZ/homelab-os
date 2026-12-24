@@ -472,6 +472,8 @@ export interface NetworkSnapshot {
     fanRpm?: number;
     fan?: FanTelemetry;
     hardwareIo?: HardwareIOTelemetry;
+    /** Enclosure the drawing must show (site.json `chassis`); absent keeps the reference box. */
+    chassis?: ChassisSpec;
     cpuPowerW?: number;
     powerWatts?: number;
     wanActive: "WAN1" | "WAN2";
@@ -586,4 +588,42 @@ export interface NetworkSnapshot {
     syncProgressPct: number | null;
     history: RawSyncRun[];
   };
+}
+
+/** One connector or lamp on an end panel; positions are millimetres from the panel's top-left. */
+export interface ChassisPort {
+  id: string;
+  kind: "power" | "hdd" | "mic" | "usb3" | "usb2" | "rj45" | "dp" | "hdmi" | "dc" | "reset" | "jack" | "tf" | "console" | "sim" | string;
+  x: number;
+  y: number;
+  label?: string;
+  rotate?: boolean;
+}
+
+/** One opening carved into a long side, positioned front-to-back as a fraction. */
+export interface ChassisSideEntry {
+  kind: "louvre" | "tf" | "jack" | "mic" | string;
+  at: number;
+  /** Vent slots in a louvre block; the drawing falls back to a sensible default. */
+  count?: number;
+}
+
+export interface ChassisSide {
+  side: "left" | "right" | string;
+  features?: ChassisSideEntry[];
+}
+
+/** Enclosure geometry and panel layout; every length is millimetres on the real case. */
+export interface ChassisSpec {
+  model?: string;
+  plate?: string;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  cornerMm: number;
+  louvres?: number;
+  cooling?: "blower" | "axial" | "none" | string;
+  front: ChassisPort[];
+  rear: ChassisPort[];
+  sides?: ChassisSide[];
 }

@@ -2,9 +2,10 @@ import { tr } from "../i18n/index.ts";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { ChassisLead } from "./ChassisLead";
 import { FanRotor } from "./FanRotor";
-import type { EthernetPort, HardwareIOTelemetry } from "../types/network";
+import type { ChassisPort, ChassisSpec, EthernetPort, HardwareIOTelemetry } from "../types/network";
 
-import { framePose, panelScaleY, presetPose, shell, useChassisOrbit, type Perspective } from "./useChassisOrbit";
+import { framePose, panelScaleY, presetPose, setShellMm, shell, useChassisOrbit, type Perspective } from "./useChassisOrbit";
+import { SpecLid, SpecPanel, SpecSide } from "./ChassisSpec";
 export type { Perspective } from "./useChassisOrbit";
 export { N150Defs } from "./N150Defs";
 
@@ -23,6 +24,10 @@ export const frontKeys = [
   "USB 3.0 #2",
 ];
 export const rearKeys = ["DC-12V", "ETH0", "ETH1", "ETH2", "ETH3", "ETH4", "ETH5"];
+// A configured chassis lists its own connectors; the built-in lists above stay for the reference box.
+export const frontKeysOf = (spec?: ChassisSpec) => (spec ? spec.front.map(p => p.id) : frontKeys);
+export const rearKeysOf = (spec?: ChassisSpec) =>
+  spec ? ["DC-12V", ...spec.rear.filter(p => p.kind === "rj45").map(p => p.id)] : rearKeys;
 // Socket centres in the rear panel's viewBox, shared by the artwork, lights and plugs.
 const powerJack = {x:204, y:326};
 const jackX = (index: number) => 280 + index * 92;
@@ -524,18 +529,124 @@ function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { fro
   );
 }
 
-// The aluminium side rails are extruded along the depth of the chassis.
-// Short tangent surfaces join them to the lid and follow the rounded end caps.
-const SideRails = memo(function SideRails() {
+// Cables hang off the rear jacks. A configured chassis carries its own millimetre
+// positions; the reference box keeps the faceplate coordinates it was drawn in.
+function RearLeads({ spec, ports, online, staticProject }: {
+  spec?: ChassisSpec;
+  ports: EthernetPort[];
+  online: boolean;
+  staticProject?: Parameters<typeof ChassisLead>[0]["staticProject"];
+}) {
+  const rear: ChassisPort[] = spec
+    ? spec.rear.filter(p => p.kind === "rj45" || p.kind === "dc")
+    : [
+        { id: "DC-12V", kind: "dc", x: powerJack.x, y: powerJack.y },
+        ...rearKeys.slice(1).map((id, i) => ({ id, kind: "rj45", x: jackX(i), y: jackY - 4 })),
+      ];
+  const jacks = rear.filter(p => p.kind === "rj45");
+  return (
+    <>
+      {rear.map(p => {
+        const at = spec ? { x: leadX(spec, p), y: leadY(spec, p) } : { x: p.x, y: p.y };
+        if (p.kind === "dc") {
+          return <ChassisLead key={p.id} id={p.id} kind="dc" x={at.x} y={at.y} spread={-37} plugged={online}
+            staticProject={staticProject} />;
+        }
+        const port = ports.find(x => x.id.toUpperCase() === p.id.toUpperCase());
+        const up = online && linked(port);
+        const index = jacks.indexOf(p);
+        return (
+          <ChassisLead key={p.id} id={p.id} kind="rj45" x={at.x} y={at.y}
+            spread={(index - (jacks.length - 1) / 2) * 10} plugged={up} isWan={p.id === "ETH0"}
+            rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
+            txMbps={up && port?.ratesValid ? port.txMbps : undefined}
+            staticProject={staticProject} />
+        );
+      })}
+    </>
+  );
+}
+
+// One enclosure per install, so the camera box is set once per distinct spec and shared
+// by every drawing on the page instead of flipping between call sites.
+let appliedBox = "";
+function useShellFor(spec?: ChassisSpec) {
+  const key = spec ? `${spec.widthMm}/${spec.depthMm}/${spec.heightMm}/${spec.cornerMm}` : "";
+  if (key === appliedBox) return;
+  appliedBox = key;
+  // No spec on this page means the envelopes already on screen are the ones to keep:
+  // a thumbnail elsewhere on the page must not shrink the drawing back to the reference box.
+  if (spec) setShellMm(spec.widthMm, spec.depthMm, spec.heightMm, spec.cornerMm);
+}
+
+// The rails run the full body height and stop where the plan-view corners begin.
+const SidePanels = memo(function SidePanels({ spec, still }: { spec: ChassisSpec; still?: boolean }) {
   const {width, height, depth, corner} = shell;
-  const steps = 5;
-  const arc = Math.PI / (2 * steps);
-  const span = 2 * corner * Math.tan(arc / 2);
+  const railDepth = Math.max(4, depth - 2 * corner);
   return (
     <>
       {[-1, 1].map(sign => (
-        <div key={sign} className="bk-side" style={{
-          width: depth, height: height - corner * 2 + 1,
+        <svg key={sign} className="bk-side-face" data-face={sign > 0 ? "left" : "right"} width={railDepth} height={height}
+          viewBox={`${spec.cornerMm} 0 ${Math.max(2, spec.depthMm - 2 * spec.cornerMm)} ${spec.heightMm}`}
+          preserveAspectRatio="none" style={{
+            width: railDepth, height,
+            transform: `translate(-50%, -50%) rotateY(${90 * sign}deg) translateZ(${width / 2}px)`,
+          }}>
+          {/* +x sits on the viewer's right when the camera faces the rear panel, which is
+              the device's own left side. */}
+          <SpecSide spec={spec} side={sign > 0 ? "left" : "right"} still={still} />
+        </svg>
+      ))}
+    </>
+  );
+});
+
+// Every vertical edge is a quarter cylinder: eight facets, the last one of each face
+// meeting its neighbour at 45°, so the four walls close into the rounded plan.
+const CORNER_FACETS = 8;
+const CornerFacets = memo(function CornerFacets() {
+  const {width, height, depth, corner} = shell;
+  const arc = Math.PI / (2 * CORNER_FACETS);
+  const chord = 2 * corner * Math.sin(arc / 2) + 0.5;
+  const apothem = corner * Math.cos(arc / 2);
+  return (
+    <>
+      {[-1, 1].flatMap(sx => [-1, 1].flatMap(sz => Array.from({length: CORNER_FACETS}, (_, i) => {
+        const a = (i + 0.5) * arc;
+        const nx = sx * Math.cos(a);
+        const nz = sz * Math.sin(a);
+        const x = sx * (width / 2 - corner) + apothem * nx;
+        const z = sz * (depth / 2 - corner) + apothem * nz;
+        // Facets turned towards a panel pick up its light; the ones on the pure flanks
+        // fall away, which is what makes the cylinder read as round.
+        const lift = 0.9 + 0.16 * Math.sin(a);
+        return (
+          <div key={`${sx}/${sz}/${i}`} className="bk-facet" style={{
+            width: chord, height,
+            filter: `brightness(${lift.toFixed(2)})`,
+            transform: `translate(-50%, -50%) translate3d(${x}px, 0px, ${z}px) ` +
+              `rotateY(${(Math.atan2(nx, nz) * 180) / Math.PI}deg)`,
+          }} />
+        );
+      })))}
+    </>
+  );
+});
+
+const SideRails = memo(function SideRails({ spec, still }: { spec?: ChassisSpec; still?: boolean }) {
+  if (spec) return <><SidePanels spec={spec} still={still} /><CornerFacets /></>;
+  const {width, height, depth, corner} = shell;
+  // The reference box keeps its own lid round-over; short tangent surfaces join the
+  // rails to the lid and follow the rounded end caps.
+  const steps = 5;
+  const arc = Math.PI / (2 * steps);
+  const span = 2 * corner * Math.tan(arc / 2);
+  const sideHeight = height - corner * 2 + 1;
+  return (
+    <>
+      {[-1, 1].map(sign => (
+        <div key={sign} className="bk-side" data-face={sign > 0 ? "left" : "right"} style={{
+          width: depth, height: sideHeight,
           transform: `translate(-50%, -50%) rotateY(${90 * sign}deg) translateZ(${width / 2}px)`,
         }} />
       ))}
@@ -543,12 +654,12 @@ const SideRails = memo(function SideRails() {
       {[-1, 1].map(side => (
         <div key={side} className="bk-vent" style={{transform: `translateX(${side * 406.5}px)`}}>
           {[-1, 1].map(sign => (
-            <div key={sign} style={{width: depth, height: 186 * panelScaleY,
+            <div key={sign} style={{width: depth, height: 186 * panelScaleY(),
               transform: `translate(-50%,-50%) translate3d(${sign * 14.5}px,0px,0) rotateY(${-90 * sign}deg)`}} />
           ))}
           {[-1, 1].map(sign => (
             <div key={sign} style={{width: 29, height: depth,
-              transform: `translate(-50%,-50%) translateY(${sign * 93 * panelScaleY}px) rotateX(${90 * sign}deg)`}} />
+              transform: `translate(-50%,-50%) translateY(${sign * 93 * panelScaleY()}px) rotateX(${90 * sign}deg)`}} />
           ))}
         </div>
       ))}
@@ -569,18 +680,43 @@ const SideRails = memo(function SideRails() {
   );
 });
 
-const {width, height, depth, corner} = shell;
-const shadowStyle = {
-  width: width - 2 * corner,
-  height: depth,
-  transform: `translate(-50%, -50%) rotateX(90deg) translateZ(-${height / 2 + 3}px)`,
+// The camera box is mutable: a chassis block in site.json replaces the reference box,
+// so these styles read the current size instead of baking it in at module load.
+// With a spec the lid and the base span the whole plan — the corners are quarter
+// cylinders on the vertical edges, so nothing is inset — and only the flat centre of
+// each end panel is drawn, the rest wrapping onto those cylinders.
+const shadowStyle = (spec?: ChassisSpec) => {
+  const {width, height, depth, corner} = shell;
+  return {
+    width: spec ? width : width - 2 * corner,
+    height: depth,
+    // The cast shadow follows the same plan radius as the shell instead of the 8% ratio
+    // the plain class carries, so its corners no longer peek past the rounded flanks.
+    borderRadius: spec ? corner : undefined,
+    transform: `translate(-50%, -50%) rotateX(90deg) translateZ(-${height / 2 + 3}px)`,
+  };
 };
-const lidStyle = {width: width - 2 * corner, height: depth,
-  transform: `translate(-50%, -50%) rotateX(90deg) translateZ(${height / 2}px)`};
-const panelStyle = (front: boolean) => ({width, height,
-  transform: `translate(-50%, -50%) rotateY(${front ? 180 : 0}deg) translateZ(${depth / 2}px)`});
+const lidStyle = (spec?: ChassisSpec) => {
+  const {width, height, depth, corner} = shell;
+  return {width: spec ? width : width - 2 * corner, height: depth,
+    transform: `translate(-50%, -50%) rotateX(90deg) translateZ(${height / 2}px)`};
+};
+const panelStyle = (spec: ChassisSpec | undefined, front: boolean) => {
+  const {width, height, depth, corner} = shell;
+  // A panel turned away from the camera is hidden: otherwise its connectors show through
+  // the vent slots of the lid and read as a second row of ports on the far edge.
+  return {width: spec ? width - 2 * corner : width, height,
+    backfaceVisibility: "hidden" as const,
+    WebkitBackfaceVisibility: "hidden" as const,
+    transform: `translate(-50%, -50%) rotateY(${front ? 180 : 0}deg) translateZ(${depth / 2}px)`};
+};
+// Faceplate coordinates for a configured chassis, in the units ChassisLead expects.
+const faceScale = (spec: ChassisSpec) => shell.width / spec.widthMm;
+const leadX = (spec: ChassisSpec, p: ChassisPort) => 480 + (p.x - spec.widthMm / 2) * faceScale(spec);
+const leadY = (spec: ChassisSpec, p: ChassisPort) => 303 + (p.y - spec.heightMm / 2) * (236 / spec.heightMm);
 
 type InteractiveChassisProps = PanelProps & {
+  chassis?: ChassisSpec;
   size?: undefined;
   view: Perspective;
   manual?: boolean;
@@ -591,13 +727,16 @@ type InteractiveChassisProps = PanelProps & {
 
 type StaticChassisProps = {
   size: number;
-  ports?: EthernetPort[];
   leads?: boolean;
+  ports?: EthernetPort[];
+  chassis?: ChassisSpec;
 };
 
 export type ChassisProps = InteractiveChassisProps | StaticChassisProps;
 
 function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, ...props }: InteractiveChassisProps) {
+  const spec = props.chassis;
+  useShellFor(spec);
   const { stage, body, controls } = useChassisOrbit(view, manual, onCamera, select);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
@@ -620,38 +759,31 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, .
     <div className="bk-drawing" data-visible={visible} role="group" tabIndex={0} ref={stage} {...controls}
       aria-label={tr("机箱，拖动或用方向键旋转，轻点顶盖俯视，回车切换正背面，Home 键回正")}>
       <div className="bk-orbit" ref={body} aria-hidden="true">
-        <div className="bk-shadow" style={shadowStyle} />
-        <SideRails />
-        <ChassisLead id="DC-12V" kind="dc" {...powerJack} spread={-37} plugged={props.online} />
-        {rearKeys.slice(1).map((id, index) => {
-          const port = props.ports.find(p => p.id.toUpperCase() === id);
-          const up = props.online && linked(port);
-          return (
-            <ChassisLead
-              key={id}
-              id={id}
-              kind="rj45"
-              x={jackX(index)}
-              y={jackY - 4}
-              spread={(index - 2.5) * 10}
-              plugged={up}
-              isWan={id === "ETH0"}
-              rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
-              txMbps={up && port?.ratesValid ? port.txMbps : undefined}
-            />
-          );
-        })}
-        <svg viewBox="76 -52 808 610" className="bk-lid" data-face="top" style={lidStyle}>
-          <Lid />
-          <Rotor rpm={visible ? rpm : undefined} />
-        </svg>
+        <div className="bk-shadow" style={shadowStyle(spec)} />
+        <SideRails spec={spec} />
+        <RearLeads spec={spec} ports={props.ports} online={props.online} />
         {[false, true].map(front => (
-          <svg key={String(front)} viewBox="32 185 896 236" preserveAspectRatio="none" data-face={front ? "front" : "rear"}
-            style={panelStyle(front)}>
-            <Bezel />
-            <Face {...props} front={front} />
+          <svg key={String(front)}
+            viewBox={spec
+              ? `${spec.cornerMm} 0 ${Math.max(2, spec.widthMm - 2 * spec.cornerMm)} ${spec.heightMm}`
+              : "32 185 896 236"}
+            preserveAspectRatio="none" data-face={front ? "front" : "rear"} style={panelStyle(spec, front)}>
+            {spec ? (
+              <SpecPanel spec={spec} front={front} ports={props.ports} io={props.io} online={props.online}
+                artPrefix={props.artPrefix} />
+            ) : (
+              <><Bezel /><Face {...props} front={front} /></>
+            )}
           </svg>
         ))}
+        {/* The lid is painted last on purpose: with `preserve-3d` the browser sorts
+            planes by depth but cannot clip one against another, so a face turned
+            away from the camera still paints over the slab. Painting the top last
+            hides the far wall behind it while the near wall stays clear of it. */}
+        <svg viewBox={spec ? `0 0 ${spec.widthMm} ${spec.depthMm}` : "76 -52 808 610"}
+          className="bk-lid" data-face="top" style={lidStyle(spec)}>
+          {spec ? <SpecLid spec={spec} /> : <><Lid /><Rotor rpm={visible ? rpm : undefined} /></>}
+        </svg>
       </div>
     </div>
   );
@@ -659,7 +791,8 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, .
 
 export function N150Chassis(props: ChassisProps) {
   if (typeof props.size === "number") {
-    const { size, ports, leads = false } = props;
+    const { size, ports, leads = false, chassis: spec } = props;
+    useShellFor(spec);
     const pose = presetPose("rear", 0);
     const boxH = leads ? Math.round(size * 0.58) : size / 2;
     const { transform, project } = framePose(pose, size, boxH, leads);
@@ -668,39 +801,22 @@ export function N150Chassis(props: ChassisProps) {
     return (
       <div className="bk-mini" style={{ width: size, height: boxH }} aria-hidden="true">
         <div className="bk-orbit" style={{ transform }}>
-          <div className="bk-shadow" style={shadowStyle} />
-          <SideRails />
-          {leads && (
-            <>
-              <ChassisLead id="DC-12V" kind="dc" {...powerJack} spread={-37} plugged={online} staticProject={staticProject} />
-              {rearKeys.slice(1).map((id, index) => {
-                const port = ports?.find(p => p.id.toUpperCase() === id);
-                const up = online && linked(port);
-                return (
-                  <ChassisLead
-                    key={id}
-                    id={id}
-                    kind="rj45"
-                    x={jackX(index)}
-                    y={jackY - 4}
-                    spread={(index - 2.5) * 10}
-                    plugged={up}
-                    isWan={id === "ETH0"}
-                    rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
-                    txMbps={up && port?.ratesValid ? port.txMbps : undefined}
-                    staticProject={staticProject}
-                  />
-                );
-              })}
-            </>
-          )}
-          <svg viewBox="76 -52 808 610" className="bk-lid" data-face="top" style={lidStyle}>
-            <Lid />
-            <Rotor still />
+          <div className="bk-shadow" style={shadowStyle(spec)} />
+          <SideRails spec={spec} still />
+          {leads && <RearLeads spec={spec} ports={ports ?? []} online={online} staticProject={staticProject} />}
+          <svg viewBox={spec
+            ? `${spec.cornerMm} 0 ${Math.max(2, spec.widthMm - 2 * spec.cornerMm)} ${spec.heightMm}`
+            : "32 185 896 236"} preserveAspectRatio="none"
+            data-face="rear" style={panelStyle(spec, false)}>
+            {spec ? (
+              <SpecPanel spec={spec} front={false} ports={ports ?? []} online={online} still />
+            ) : (
+              <><Bezel /><Face front={false} ports={ports ?? []} online={online} still /></>
+            )}
           </svg>
-          <svg viewBox="32 185 896 236" preserveAspectRatio="none" data-face="rear" style={panelStyle(false)}>
-            <Bezel />
-            <Face front={false} ports={ports ?? []} online={online} still />
+          <svg viewBox={spec ? `0 0 ${spec.widthMm} ${spec.depthMm}` : "76 -52 808 610"}
+            className="bk-lid" data-face="top" style={lidStyle(spec)}>
+            {spec ? <SpecLid spec={spec} /> : <><Lid /><Rotor still /></>}
           </svg>
         </div>
       </div>

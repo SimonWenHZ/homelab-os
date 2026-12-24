@@ -183,6 +183,8 @@ export const EN: Record<string, string> = {
   "系统设置": "Settings",
   "设备": "Devices",
   "网口": "Ports",
+  "物理网口": "Physical ports",
+  "麦克风": "Microphone",
   "策略组": "Policy groups",
   "节点": "Nodes",
   "容器": "Containers",
@@ -1705,7 +1707,6 @@ export const EN: Record<string, string> = {
   "目录读取失败，已取消未提交操作": "Could not read folder. Pending actions canceled.",
   "当前目录已变为只读，已取消未提交操作": "This folder became read-only. Pending actions canceled.",
   // features/hardware/HardwarePortsSection.tsx
-  "背面 6 口 2.5G 物理网口": "6 rear 2.5G ports",
   "端口流量趋势": "Port traffic trend",
   "峰值": "Peak",
   "该端口暂无历史流量采样": "No traffic history for this port",

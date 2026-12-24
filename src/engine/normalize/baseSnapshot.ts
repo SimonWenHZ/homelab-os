@@ -3,6 +3,7 @@ import type { ProxyView } from "../siteHints.ts";
 import type { observedHours } from "../monitor.ts";
 import type {
   ActiveAppsSummary,
+  ChassisSpec,
   EthernetPort,
   FanTelemetry,
   HardwareIOTelemetry,
@@ -188,6 +189,7 @@ export interface LiveTelemetryPayload {
     fan?: FanTelemetry;
     fanRpm?: number;
     hardwareIo?: HardwareIOTelemetry;
+    chassis?: ChassisSpec;
     load1?: number;
     wanIp?: string;
     wanAddress?: NetworkSnapshot["router"]["wanAddress"];

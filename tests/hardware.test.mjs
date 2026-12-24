@@ -126,7 +126,7 @@ test("Hardware views use reported measurements, including a stopped fan, and cle
               }
             }
           }
-          const dc = [-276, 23 * panelScaleY, shell.depth / 2 + 59];
+          const dc = [-276, 23 * panelScaleY(), shell.depth / 2 + 59];
           const start = project(...dc);
           const { end } = projectCord(project, ...dc, 1, -37);
           fits(start.u + end[0], start.v + end[1]);
@@ -219,7 +219,9 @@ test("Hardware views use reported measurements, including a stopped fan, and cle
     assert.match(small, /class="bk-shadow"/);
     assert.equal(small.match(/class="bk-vent"/g)?.length, 2);
     assert.equal(small.match(/class="bk-side"/g)?.length, 2);
-    assert.match(small, /data-face="top".*data-face="rear"/s);
+    // The lid is painted after the walls: preserve-3d cannot clip one plane
+    // against another, so the far wall would otherwise paint over the slab.
+    assert.match(small, /data-face="rear".*data-face="top"/s);
     assert.doesNotMatch(small, /bk-lead|data-port|bk-activity|tabindex|bk-drawing|bk-mini-/);
     const defs = renderToStaticMarkup(createElement(N150Defs));
     assert.match(defs, /id="bk-body"/);
