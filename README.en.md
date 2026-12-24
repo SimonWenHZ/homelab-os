@@ -28,16 +28,16 @@ It works on phones and desktops, in English and Chinese, light and dark.
 | Role | Device | What it does |
 | --- | --- | --- |
 | Gateway | MINISFORUM GK41, J4125, two gigabit ports, iStoreOS | PPPoE, routing, DHCP, DNS, proxy. The console runs here too |
-| Wireless AP | Two TP-Link TL-XDR5410 EasyMesh units, stock firmware | Wired AP mode, Wi-Fi only. The bedroom unit backhauls over 5 GHz |
+| Wireless AP | Two TP-Link TL-XDR5410 EasyMesh units, stock firmware | Both in wired AP mode, Wi-Fi only. The two units are cabled together too |
 
 ```text
-Modem ── Gateway ══ cable ══ Living-room AP ══ 5 GHz backhaul ══ Bedroom AP
+Modem ── Gateway ══ cable ══ Living-room AP ══ cable ══ Bedroom AP
              └──── read-only HTTP ────┘
 ```
 
 ### How the gateway gets Wi-Fi data
 
-Rates, traffic, limits and proxying happen on the gateway and don't involve the AP. But only the AP knows which band a device uses, how strong its signal is and which AP it hangs off. Mine is two TP-Link TL-XDR5410 EasyMesh units: the living-room one is cabled to the gateway, the bedroom one backhauls over 5 GHz.
+Rates, traffic, limits and proxying happen on the gateway and don't involve the AP. But only the AP knows which band a device uses, how strong its signal is and which AP it hangs off. Mine is two TP-Link TL-XDR5410 EasyMesh units, all cabled: the living-room one to the gateway, the bedroom one to the living-room unit. No wireless backhaul.
 
 The gateway does not flash the AP, does not unlock SSH and does not need `openssh-client`. It talks to the AP's web UI from its own process: logs in once with the `httpPassword` from `apNodes` in `site.json`, gets a `stok` session, then keeps reusing that session to read the `online_host` table read-only. It never logs out, because logging out would invalidate the session the next poll depends on. Each row gives the station's MAC, IP, hostname, SSID, 2.4G or 5G, signal in dBm, wired or wireless, and the mesh node it is attached to.
 
