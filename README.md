@@ -27,23 +27,27 @@
 
 | 角色 | 设备 | 负责什么 |
 | --- | --- | --- |
-| 网关（软路由） | BKHD H31XF-N150，x86-64，六网口，OpenWrt | 拨号、路由、DHCP、DNS、代理，控制台也跑在这里 |
-| 无线 AP | 小米 BE6500 Pro（RD08），原厂固件，已开 SSH | 有线 AP 模式，只负责 Wi-Fi |
+| 网关（软路由） | MINISFORUM GK41，J4125，双千兆网口，iStoreOS | 拨号、路由、DHCP、DNS、代理，控制台也跑在这里 |
+| 无线 AP | 两台 TP-Link TL-XDR5410 易展版，原厂固件 | 有线 AP 模式，只负责 Wi-Fi；主卧那台用 5G 回程挂在客厅那台 |
 
 ```text
-光猫 ── 网关 ══ 网线 ══ 无线 AP ── 手机、电脑、智能家居
-         └── SSH 只读查询 ──┘
+光猫 ── 网关 ══ 网线 ══ 客厅 AP ══ 5G 回程 ══ 主卧 AP
+         └──── HTTP 只读查询 ────┘
 ```
 
 ### 网关怎么拿到 Wi-Fi 数据
 
-网速、流量、限速和代理都在网关上完成，和 AP 无关。但设备连的是哪个频段、信号多强，只有 AP 自己知道。所以网关会用 SSH 密钥登录 AP，运行 `trafficd`、`iwinfo`、`iw` 这类只读命令，不改 AP 的任何设置。
+网速、流量、限速和代理都在网关上完成，和 AP 无关。但设备连的是哪个频段、信号多强、挂在哪台 AP 上，只有 AP 自己知道。我这套是两台 TP-Link TL-XDR5410 易展版：客厅那台用网线接网关，主卧那台用 5G 无线回程挂在客厅那台上。
 
-- **小米路由器默认不开 SSH，要先自己解锁。** 方法因型号和固件版本而异，解锁有变砖和失去保修的风险，升级固件后也可能失效。
-- 有多台 AP 组 Mesh 时，只需解锁主 AP。
-- 网关上要装 `openssh-client`，OpenWrt 自带的 SSH 客户端不行。再把 AP 的地址和密钥路径写进 `site.json` 的 `apNodes`。
-- 不解锁也能用，只是没有信号、频段和漫游这些 Wi-Fi 数据。
-- 别的品牌要适配 [`agent/collect_wireless.go`](agent/collect_wireless.go)，它按小米固件的输出格式解析。
+网关不给 AP 刷固件、不解锁 SSH，也不用装 `openssh-client`。它在自己进程里直接请求 AP 的 Web 后台：用 `site.json` 里 `apNodes` 的 `httpPassword` 登录一次拿到 `stok` 会话，之后一直复用这个会话，只读地拉 `online_host` 表；不主动登出，因为登出会把下一次轮询要用的会话作废。拿到的就是每台终端的 MAC、IP、主机名、SSID、2.4G 还是 5G、信号强度（dBm）、有线还是无线、挂在哪台易展节点上。
+
+- **只登录主 AP。** 易展的 `online_host` 每行都带 `is_mesh` 和所属节点的 MAC，主 AP 一张表就覆盖客厅和主卧两台 AP 的终端。所以只有不设 `isMesh` 的那台要写 `provider: "tplink"` 和密码，副 AP 只用来在页面上标位置。
+- **全程只读。** 一次登录加一次读表，不改 AP 的任何设置。
+- **密码错了会被锁。** 固件对连续错密码有 20 秒惩罚，所以代码在密码被拒后 5 分钟内不再尝试，免得越试锁得越久。
+- **没有可信值的字段留空。** `online_host` 里没有可靠的协商速率、SNR 和 PHY 速率，这些字段空着，不填估算值。
+- **换地址或密码只改 `site.json`** 的 `apNodes`，不用重新编译。
+- **别的品牌要另写 provider。** `apNodes[].provider` 现在两条路：`"tplink"` 走上面的 Web 后台 JSON，留空走 OpenWrt 的 `iwinfo`（SSH 加 `trafficd`，小米固件那套）。代码分别在 [`agent/collect_wireless_tplink.go`](agent/collect_wireless_tplink.go) 和 [`agent/collect_wireless.go`](agent/collect_wireless.go)。
+- **拿不到 Wi-Fi 数据也不影响别的。** 网速、流量、限速、代理照常，只是少了频段、信号和漫游这些。
 
 ### 环境要求
 
@@ -54,7 +58,7 @@
 | 网络 | WAN 为 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 为 `br-lan` |
 | 时区 | 每日统计和排期用北京时间 |
 | HTTPS | 自带的 Caddy 配置需要一个托管在 Cloudflare 的域名 |
-| 可选 | Docker、Mihomo（Nikki）、Home Assistant、开了 SSH 的小米 AP |
+| 可选 | Docker、Mihomo（Nikki）、Home Assistant、能登录 Web 后台的 TP-Link 易展 AP |
 
 没装可选组件时，对应页面没有数据，其余照常。
 
@@ -66,7 +70,7 @@
 帮我把 HomeLab OS 装到我的软路由上：https://github.com/imetn/homelab-os
 
 1. 下载项目，读完 README.md、docs/INSTALL.md、SECURITY.md 和 agent/SITE_CONFIG.md。
-2. 问我软路由的地址，用 SSH 登录。先只看不改：查清型号、CPU 架构、系统版本、网口、WAN 和 LAN、磁盘、Docker、代理和无线 AP。如果 AP 是小米路由器，先问我有没有解锁 SSH；没有就说明方法和风险，由我决定要不要做，不解锁就跳过 Wi-Fi 数据。
+2. 问我软路由的地址，用 SSH 登录。先只看不改：查清型号、CPU 架构、系统版本、网口、WAN 和 LAN、磁盘、Docker、代理和无线 AP。如果 AP 是 TP-Link 易展，问我 Web 后台密码，写进 site.json 的 apNodes；只读登录，不改 AP 设置，拿不到密码就跳过 Wi-Fi 数据。
 3. 对照 README 里已验证的环境，告诉我哪些能直接用、哪些要适配、哪些用不了，以及你打算改什么。不适合装就直说。等我同意再动手。
 4. 先备份路由器配置并下载到我的电脑，再按真实情况写好 site.json，用项目自带的脚本部署。不要格式化磁盘，不要改动我现有的拨号、防火墙和代理设置。
 5. 需要设置密码或填写令牌时，告诉我在自己的终端里怎么操作，不要让我发到聊天里。

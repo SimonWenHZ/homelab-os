@@ -27,23 +27,27 @@ It works on phones and desktops, in English and Chinese, light and dark.
 
 | Role | Device | What it does |
 | --- | --- | --- |
-| Gateway | BKHD H31XF-N150, x86-64, six ports, OpenWrt | PPPoE, routing, DHCP, DNS, proxy. The console runs here too |
-| Wireless AP | Xiaomi BE6500 Pro (RD08), stock firmware, SSH unlocked | Wired AP mode, Wi-Fi only |
+| Gateway | MINISFORUM GK41, J4125, two gigabit ports, iStoreOS | PPPoE, routing, DHCP, DNS, proxy. The console runs here too |
+| Wireless AP | Two TP-Link TL-XDR5410 EasyMesh units, stock firmware | Wired AP mode, Wi-Fi only. The bedroom unit backhauls over 5 GHz |
 
 ```text
-Modem ── Gateway ══ cable ══ Wireless AP ── phones, computers, smart home
-            └── read-only SSH ──┘
+Modem ── Gateway ══ cable ══ Living-room AP ══ 5 GHz backhaul ══ Bedroom AP
+             └──── read-only HTTP ────┘
 ```
 
 ### How the gateway gets Wi-Fi data
 
-Rates, traffic, limits and proxying happen on the gateway and don't involve the AP. But only the AP knows which band a device uses and how strong its signal is. So the gateway logs in to the AP with an SSH key and runs read-only commands such as `trafficd`, `iwinfo` and `iw`. It never changes AP settings.
+Rates, traffic, limits and proxying happen on the gateway and don't involve the AP. But only the AP knows which band a device uses, how strong its signal is and which AP it hangs off. Mine is two TP-Link TL-XDR5410 EasyMesh units: the living-room one is cabled to the gateway, the bedroom one backhauls over 5 GHz.
 
-- **Xiaomi routers ship with SSH disabled. You have to unlock it yourself first.** The method depends on the model and firmware version. Unlocking can brick the router or void its warranty, and a firmware update may undo it.
-- With several APs in a mesh, only the main one needs it.
-- Install `openssh-client` on the gateway, OpenWrt's built-in SSH client won't do. Then add the AP's address and key path to `apNodes` in `site.json`.
-- Without SSH everything else still works. You only miss Wi-Fi data such as signal, band and roaming.
-- For other brands, adapt [`agent/collect_wireless.go`](agent/collect_wireless.go), which parses the output of Xiaomi firmware.
+The gateway does not flash the AP, does not unlock SSH and does not need `openssh-client`. It talks to the AP's web UI from its own process: logs in once with the `httpPassword` from `apNodes` in `site.json`, gets a `stok` session, then keeps reusing that session to read the `online_host` table read-only. It never logs out, because logging out would invalidate the session the next poll depends on. Each row gives the station's MAC, IP, hostname, SSID, 2.4G or 5G, signal in dBm, wired or wireless, and the mesh node it is attached to.
+
+- **Only the main AP is queried.** Every `online_host` row carries `is_mesh` and the parent node's MAC, so one table covers the stations of both APs. Only the node without `isMesh` needs `provider: "tplink"` and the password; the satellite is there to label the floor plan.
+- **Read-only.** One login, one table read. No AP setting is touched.
+- **A wrong password gets locked out.** The firmware imposes a 20-second penalty on repeated failures, so the code stops trying for five minutes after a rejection instead of deepening the lockout.
+- **Missing values stay empty.** `online_host` carries no trustworthy negotiated rate, SNR or PHY rate, so those fields are left blank rather than filled with estimates.
+- **Change the address or password in `apNodes` in `site.json`**, no rebuild needed.
+- **Other brands need another provider.** `apNodes[].provider` has two paths today: `"tplink"` uses the web UI JSON above; leaving it empty uses OpenWrt `iwinfo` over SSH with `trafficd` (the Xiaomi firmware path). See [`agent/collect_wireless_tplink.go`](agent/collect_wireless_tplink.go) and [`agent/collect_wireless.go`](agent/collect_wireless.go).
+- **Without Wi-Fi data everything else still works.** Rates, traffic, limits and proxying are unaffected; you only miss band, signal and roaming.
 
 ### Requirements
 
@@ -54,7 +58,7 @@ Rates, traffic, limits and proxying happen on the gateway and don't involve the 
 | Network | WAN is PPPoE on `eth0` (`pppoe-wan`), LAN is `br-lan` |
 | Time zone | Daily totals and schedules use UTC+8 |
 | HTTPS | The included Caddy setup needs a domain on Cloudflare |
-| Optional | Docker, Mihomo (Nikki), Home Assistant, a Xiaomi AP with SSH unlocked |
+| Optional | Docker, Mihomo (Nikki), Home Assistant, a TP-Link EasyMesh AP you can log in to |
 
 Pages of missing optional parts stay empty. The rest works as usual.
 
@@ -66,7 +70,7 @@ Paste this into a coding agent that can run commands on your computer:
 Install HomeLab OS on my router: https://github.com/imetn/homelab-os
 
 1. Download the project and read README.en.md, docs/INSTALL.en.md, SECURITY.md and agent/SITE_CONFIG.md.
-2. Ask me for the router's address and connect over SSH. Look, but change nothing yet: find out the model, CPU architecture, system version, network ports, WAN and LAN, disks, Docker, proxy and wireless APs. If my AP is a Xiaomi router, ask whether SSH is unlocked. If not, explain how and what the risks are, and let me decide. If I'd rather not, skip Wi-Fi data.
+2. Ask me for the router's address and connect over SSH. Look, but change nothing yet: find out the model, CPU architecture, system version, network ports, WAN and LAN, disks, Docker, proxy and wireless APs. If my AP is a TP-Link EasyMesh unit, ask for its web UI password and put it in `apNodes` in site.json. The login is read-only and changes no AP setting; without the password, skip Wi-Fi data.
 3. Compare that with the verified setup in the README. Tell me what works as is, what needs adapting, what won't work, and what you plan to change. If my router isn't a good fit, say so. Wait for my approval.
 4. Back up the router's configuration to my computer first. Then write site.json to match my real network and deploy with the project's own script. Don't format any disk, and don't touch my existing WAN, firewall or proxy settings.
 5. When a password or token is needed, tell me how to enter it in my own terminal. Don't ask me to paste it into the chat.
