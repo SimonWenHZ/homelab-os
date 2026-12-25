@@ -30,14 +30,16 @@ var pciVendors = map[string]string{
 // pciChips spells out the marketing name for the device ids seen on mini routers.
 var pciChips = map[string]string{
 	"0x10ec:0x8168": "RTL8111/8168/8211/8411",
-	"0x10ec:0x8125": "RTL8125 2.5GbE",
-	"0x10ec:0x8126": "RTL8126 5GbE",
-	"0x8086:0x125b": "I226-V",
-	"0x8086:0x125c": "I226-LM",
-	"0x8086:0x15f3": "I225-V",
-	"0x8086:0x1533": "I210",
-	"0x8086:0x1539": "I211",
-	"0x14e4:0x165f": "BCM5720",
+	// The 8111/8168 family shares one PCI id; the subsystem id names the actual chip.
+	"0x10ec:0x8168:0x0123": "RTL8111H",
+	"0x10ec:0x8125":        "RTL8125 2.5GbE",
+	"0x10ec:0x8126":        "RTL8126 5GbE",
+	"0x8086:0x125b":        "I226-V",
+	"0x8086:0x125c":        "I226-LM",
+	"0x8086:0x15f3":        "I225-V",
+	"0x8086:0x1533":        "I210",
+	"0x8086:0x1539":        "I211",
+	"0x14e4:0x165f":        "BCM5720",
 }
 
 func readOptional(root, rel string) string {
@@ -73,10 +75,19 @@ func ReadCPUModel(root string) string {
 	if name == "" {
 		return ""
 	}
-	if cores > 0 && threads > 0 && !strings.Contains(name, "C / ") {
-		return fmt.Sprintf("%s (%dC / %dT)", name, cores, threads)
+	name = strings.Join(strings.Fields(normalizeCPUName(name)), " ")
+	if cores > 0 && threads > 0 && !strings.Contains(name, "C/") {
+		return fmt.Sprintf("%s (%dC/%dT)", name, cores, threads)
 	}
 	return name
+}
+
+// normalizeCPUName strips the trademark marks and the redundant "CPU" word so the
+// full marketing name fits the console row, e.g.
+// "Intel(R) Celeron(R) J4125 CPU @ 2.00GHz" -> "Intel Celeron J4125 @ 2.00GHz".
+func normalizeCPUName(name string) string {
+	r := strings.NewReplacer("(R)", "", "(TM)", "", " CPU @", " @", " CPU ", " ")
+	return r.Replace(name)
 }
 
 // parseCPUInfo extracts the model name, physical core count and logical thread count.
@@ -130,7 +141,12 @@ func ReadNetControllers(root string) []model.NetControllerTelemetry {
 		if vendor == "" || device == "" {
 			continue
 		}
+		// Several Realtek gigabit chips share one PCI id, so the subsystem id is part
+		// of the key: it is what tells an 8111H from the rest of the family.
 		key := vendor + ":" + device
+		if subsys := readOptional(p, "subsystem_device"); subsys != "" {
+			key += ":" + subsys
+		}
 		counts[key]++
 		names[key] = model.NetControllerTelemetry{Vendor: pciVendorName(vendor), Chip: pciChipName(key)}
 	}
@@ -157,9 +173,17 @@ func pciVendorName(id string) string {
 }
 
 func pciChipName(key string) string {
-	if v, ok := pciChips[strings.ToLower(key)]; ok {
+	key = strings.ToLower(key)
+	if v, ok := pciChips[key]; ok {
 		return v
 	}
-	_, device, _ := strings.Cut(strings.ToLower(key), ":")
+	base := key
+	if i := strings.LastIndex(base, ":"); i > 0 {
+		base = base[:i]
+		if v, ok := pciChips[base]; ok {
+			return v
+		}
+	}
+	_, device, _ := strings.Cut(base, ":")
 	return device
 }

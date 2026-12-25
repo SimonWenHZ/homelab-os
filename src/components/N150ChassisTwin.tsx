@@ -248,13 +248,13 @@ function frontBounds(id: string) {
   return "-23 -22 46 44";
 }
 
-/** Built-in micro-SD slot, drawn for the legend: card outline with a notched corner. */
+/** Built-in micro-SD slot, drawn for the legend: landscape card with the write-protect notch. */
 function TFLegendIcon() {
   return (
-    <svg className="bk-io" viewBox="-24 -16 48 32" aria-hidden="true" fill="none"
-      stroke="var(--u5-ink-3)" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
-      <path d="M-9 -7.5h11.4l5.6 5.6v9.4a1.5 1.5 0 0 1-1.5 1.5H-9a1.5 1.5 0 0 1-1.5-1.5V-6a1.5 1.5 0 0 1 1.5-1.5Z" />
-      <path d="M-10.5 -1.8h6.4M-10.5 1.2h6.4" strokeWidth="1.3" />
+    <svg className="bk-io" viewBox="0 0 539 396" aria-hidden="true" fill="none"
+      stroke="var(--u5-ink-3)" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M44 14H495Q525 14 525 44V352Q525 382 495 382H352Q340 382 334 372L330 364Q326 358 316 358H296Q286 358 282 364L278 372Q272 382 260 382H242Q228 382 222 372L208 350Q202 340 188 340H44Q14 340 14 312V44Q14 14 44 14Z" />
+      <path d="M52 70h74M52 110h74M52 150h74M52 190h74" />
     </svg>
   );
 }

@@ -62,7 +62,7 @@ physical id	: 0
 core id		: 1
 cpu cores	: 2
 `)
-	want := "Intel(R) Celeron(R) J4125 CPU @ 2.00GHz (2C / 4T)"
+	want := "Intel Celeron J4125 @ 2.00GHz (2C/4T)"
 	if got := ReadCPUModel(root); got != want {
 		t.Fatalf("ReadCPUModel = %q, want %q", got, want)
 	}
@@ -71,20 +71,23 @@ cpu cores	: 2
 func TestReadNetControllersGroupsByChip(t *testing.T) {
 	root := t.TempDir()
 	pci := filepath.Join(root, "sys/bus/pci/devices")
-	for _, d := range []struct{ name, class, vendor, device string }{
-		{"0000:01:00.0", "0x020000", "0x10ec", "0x8168"},
-		{"0000:02:00.0", "0x020000", "0x10ec", "0x8168"},
-		{"0000:03:00.0", "0x028000", "0x8086", "0x2526"}, // wireless, not a wired NIC
+	for _, d := range []struct{ name, class, vendor, device, subsys string }{
+		{"0000:01:00.0", "0x020000", "0x10ec", "0x8168", "0x0123"},
+		{"0000:02:00.0", "0x020000", "0x10ec", "0x8168", "0x0123"},
+		{"0000:03:00.0", "0x028000", "0x8086", "0x2526", ""}, // wireless, not a wired NIC
 	} {
 		writeFile(t, filepath.Join(pci, d.name, "class"), d.class)
 		writeFile(t, filepath.Join(pci, d.name, "vendor"), d.vendor)
 		writeFile(t, filepath.Join(pci, d.name, "device"), d.device)
+		if d.subsys != "" {
+			writeFile(t, filepath.Join(pci, d.name, "subsystem_device"), d.subsys)
+		}
 	}
 	got := ReadNetControllers(root)
 	if len(got) != 1 {
 		t.Fatalf("ReadNetControllers = %+v", got)
 	}
-	if got[0].Vendor != "Realtek" || got[0].Chip != "RTL8111/8168/8211/8411" || got[0].Count != 2 {
+	if got[0].Vendor != "Realtek" || got[0].Chip != "RTL8111H" || got[0].Count != 2 {
 		t.Fatalf("unexpected controller: %+v", got[0])
 	}
 }
