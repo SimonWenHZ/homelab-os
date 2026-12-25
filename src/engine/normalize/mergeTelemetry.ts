@@ -412,6 +412,10 @@ export function mergeLiveTelemetry(
   }
 
   // Real rule providers from Mihomo /providers/rules
+  // 归属内核按遥测下发的真实名称显示，不再写死某个插件名。
+  const coreStack = typeof mihomoRaw?.tunStack === "string" ? mihomoRaw.tunStack.trim() : "";
+  const coreLabel = coreStack ? coreStack.split(" / ")[0].trim() : "";
+  const ruleProviderTarget = coreLabel || tr("代理内核");
   const rawRuleProviders = Array.isArray(mihomoRaw?.ruleProviders) ? mihomoRaw.ruleProviders : [];
   const nextRuleProvidersRaw: RuleProvider[] = [];
   for (const rp of rawRuleProviders) {
@@ -421,7 +425,7 @@ export function mergeLiveTelemetry(
       id: rp.name,
       name: rp.name,
       behavior: rp.behavior === "ipcidr" || rp.behavior === "classical" ? rp.behavior : "domain",
-      target: "Nikki",
+      target: ruleProviderTarget,
       ruleCount: ruleCount !== undefined ? ruleCount : 0,
       hits: 0,
       trafficGb: 0,
@@ -452,7 +456,12 @@ export function mergeLiveTelemetry(
         proxyRatePending: mihomoRaw.proxyRatePending,
         memorySource: typeof mihomoRaw.memorySource === "string" ? mihomoRaw.memorySource : undefined,
         mode: mMode,
-        tunStack: "Nikki / tproxy",
+        // The core name and interception mode come from the machine itself;
+        // do not assume a particular proxy plugin here.
+        tunStack:
+          typeof mihomoRaw.tunStack === "string" && mihomoRaw.tunStack.trim()
+            ? mihomoRaw.tunStack.trim()
+            : "—",
         memoryMb: finiteNum(mihomoRaw.memoryMb),
         activeConnections: finiteNum(mihomoRaw.connections),
         proxyTrafficGb: finiteNum(mihomoRaw.proxyTrafficGb),
@@ -462,7 +471,7 @@ export function mergeLiveTelemetry(
       }
     : {
         online: false,
-        version: tr("未启动 (Nikki 已停止)"),
+        version: tr("内核未启动"),
         path: base.mihomo.path.length === 0 ? base.mihomo.path : [],
         proxyRates: base.mihomo.proxyRates.length === 0 ? base.mihomo.proxyRates : [],
         rates: mergeRates(base.mihomo.rates, mihomoRaw?.rates),
@@ -505,7 +514,7 @@ export function mergeLiveTelemetry(
       name: trServer(s.name),
       pkg: s.id,
       version: "OpenWrt",
-      category: s.id === "nikki" ? "Proxy" : s.id === "tailscale" ? "VPN" : s.id === "dockerd" ? "Storage" : "Routing",
+      category: s.id === "openclash" || s.id === "nikki" ? "Proxy" : s.id === "tailscale" ? "VPN" : s.id === "dockerd" ? "Storage" : "Routing",
       summary: s.running ? tr("宿主机实时运行中") : s.enabled ? tr("已开机自启，当前停止") : tr("已关闭"),
       enabled: Boolean(s.enabled),
       status: s.running ? "running" : "stopped",

@@ -101,7 +101,7 @@ const FIXED_LABELS: Readonly<Record<string, string>> = {
   streaming: "视频与流媒体", dev: "开发与代码", social: "社交与通讯", cloud: "云服务与办公",
   smart: "智能家居 / IoT", gaming: "游戏与下载", homelab: "自建与内网", other: "其他流量",
   wan: "WAN 出口", "lan-dns": "LAN DNS 查询", "lan-dhcp": "LAN DHCP 与邻居发现", device: "指定设备",
-  dhcp: "DHCP 与本地 DNS", sqm: "SQM 队列", nikki: "Nikki 混入配置", firewall: "防火墙",
+  dhcp: "DHCP 与本地 DNS", sqm: "SQM 队列", nikki: "代理内核混入配置", firewall: "防火墙",
   network: "网络接口", wireless: "无线", caddy: "Caddy 路由", cn: "主测速节点",
 };
 

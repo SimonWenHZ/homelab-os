@@ -99,7 +99,7 @@ func (r observeRoutes) register(mux *http.ServeMux) {
 
 	// Under /system/ so a POST shares the network-change mutex and yields to a pending SafeOps change.
 	mux.HandleFunc("/api/v1/system/dns-rewrites", h.handleDNSRewrites)
-	// Copies the confirmed list into the Nikki mixin through the existing SafeOps window.
+	// Copies the confirmed list into the 代理内核 mixin through the existing SafeOps window.
 	mux.HandleFunc("/api/v1/nikki/dns-rewrites", h.handleNikkiDNSRewrites)
 }
 
@@ -441,7 +441,7 @@ func (h *observeHandler) handleNikkiDNSRewrites(w http.ResponseWriter, r *http.R
 	cur, err := safeops.Read("/etc/nikki/mixin.yaml", safeops.MaxConfig)
 	if err != nil {
 		log.Printf("observe: read nikki mixin failed: %v", err)
-		writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "无法读取 Nikki 配置")
+		writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "无法读取代理内核配置")
 		return
 	}
 	next, err := renderMixinRewrites(cur, entries)
@@ -451,7 +451,7 @@ func (h *observeHandler) handleNikkiDNSRewrites(w http.ResponseWriter, r *http.R
 			return
 		}
 		log.Printf("observe: render mixin rewrites failed: %v", err)
-		writeAPIError(w, http.StatusConflict, httpx.CodeConflict, "Nikki mixin 格式不兼容，需人工处理")
+		writeAPIError(w, http.StatusConflict, httpx.CodeConflict, "代理内核 mixin 格式不兼容，需人工处理")
 		return
 	}
 	if string(next) == string(cur) {

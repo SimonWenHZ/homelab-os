@@ -183,7 +183,7 @@ export async function sendLiveNikkiAction(
       })
     );
     if (!res.ok) return { ok: false };
-    const data = expectObject(await res.json(), tr("Nikki 控制"));
+    const data = expectObject(await res.json(), tr("代理内核控制"));
     return { ok: data.ok === true, output: typeof data.output === "string" ? data.output : undefined };
   } catch (err) {
     warnNonAbort("sendLiveNikkiAction", err);
@@ -200,7 +200,7 @@ export async function fetchLiveNikkiRules(): Promise<{
   try {
     const res = await httpRaw("/api/v1/nikki/rules", { cache: "no-store" });
     if (!res.ok) return { ok: false, rules: [], version: "", error: `HTTP ${res.status}` };
-    const d = expectObject(await res.json(), tr("Nikki 规则"));
+    const d = expectObject(await res.json(), tr("代理内核规则"));
     return {
       ok: d.ok !== false,
       rules: Array.isArray(d.rules) ? (d.rules as string[]) : [],

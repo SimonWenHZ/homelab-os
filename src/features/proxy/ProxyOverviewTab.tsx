@@ -134,7 +134,7 @@ function ProxyOverviewRail({
           <div className="flex items-center justify-between py-[3px]">
             <span className="text-[var(--u5-ink-2)]">{tr("网络栈 / 内存")}</span>
             <span className="u5-mono font-medium text-[var(--u5-ink)]">
-              {snap.mihomo.tunStack} /{" "}
+              {snap.mihomo.tunStack || "—"} /{" "}
               {typeof snap.mihomo.memoryMb === "number" && snap.mihomo.memoryMb > 0
                 ? fmtBytes(snap.mihomo.memoryMb * 1024 * 1024)
                 : "—"}

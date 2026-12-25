@@ -279,6 +279,7 @@ export interface LiveTelemetryPayload {
     proxyRates?: NetworkSnapshot["wanRates"];
     proxyRatePending?: boolean;
     memorySource?: string;
+    tunStack?: string;
     selections?: Record<string, string>;
     online: boolean;
     version?: string;
@@ -487,9 +488,9 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
       proxyRates: [],
       path: [],
       online: false,
-      version: tr("未启动 (Nikki 已停止)"),
+      version: tr("内核未启动"),
       mode: "direct",
-      tunStack: "tproxy / fw4",
+      tunStack: "",
       memoryMb: undefined,
       activeConnections: undefined,
       proxyTrafficGb: undefined,
@@ -508,7 +509,7 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
     dns: {
       mode: "Fake-IP (198.18.0.1/16) + DoH/DoT",
       upstreamCn: "—",
-      upstreamGlobal: tr("随 Nikki 代理分流"),
+      upstreamGlobal: tr("随代理内核分流"),
       cacheHitPct: 0,
       avgResolveMs: 0,
       localRecordCount: 4,

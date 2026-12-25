@@ -177,6 +177,9 @@ func (a *Agent) publishTelemetryLocked() {
 	var apps *activeAppsSummary
 	if a.sub.traffic != nil {
 		mihomo = (opsBridge{a}).readMihomoCached()
+		// The core binary and its interception mode are read from the machine,
+		// never assumed, so the panel can name what actually runs here.
+		mihomo.TunStack = proxyCoreStack()
 		summary := a.sub.traffic.LatestSummary()
 		apps = summary.ActiveApps
 		for i := range clients {

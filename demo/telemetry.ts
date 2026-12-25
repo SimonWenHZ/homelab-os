@@ -123,7 +123,7 @@ export function telemetry(q: URLSearchParams): Record<string, unknown> {
       network: i % 2 ? "bridge" : "host", volumes: [`/mnt/nvme/apps/${c.name}:/config:rw`],
       cpuPct: c.running ? round(c.cpu * (0.5 + noise(seedOf(c.name), ts / 3000))) : 0, memMb: c.running ? Math.round(c.mem * (0.97 + 0.05 * noise(seedOf(c.name) ^ 1, ts / 20000))) : 0, memLimitMb: c.limit,
     })),
-    services: [["dnsmasq", "Dnsmasq DNS / DHCP"], ["nikki", "Mihomo（Nikki）"], ["sqm", "SQM CAKE 防膨胀"], ["dockerd", "Docker 引擎"], ["tailscale", "Tailscale 外网救援"], ["dropbear", "Dropbear SSH"]].map(([id, name]) => ({ id, name, running: true, enabled: true })),
+    services: [["dnsmasq", "Dnsmasq DNS / DHCP"], ["nikki", "代理内核"], ["sqm", "SQM CAKE 防膨胀"], ["dockerd", "Docker 引擎"], ["tailscale", "Tailscale 外网救援"], ["dropbear", "Dropbear SSH"]].map(([id, name]) => ({ id, name, running: true, enabled: true })),
     sqm: { enabled: true, iface: "pppoe-wan", downKbps: 950000, upKbps: 95000, qdisc: "cake" },
     tailscale: { online: true, ip: "100.64.0.1", version: "1.106.4", directPeers: 4, relayPeers: 0 },
   };

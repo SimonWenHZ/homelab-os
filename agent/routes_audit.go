@@ -73,7 +73,7 @@ var auditedWrites = map[string][2]string{
 	"/api/v1/bluetooth/alias":              {"保存蓝牙设备别名", "info"},
 	"/api/v1/service":                      {"系统服务操作", "notice"},
 	"/api/v1/dhcp/static":                  {"DHCP 静态绑定变更", "notice"},
-	"/api/v1/nikki/action":                 {"Nikki 服务操作", "notice"},
+	"/api/v1/nikki/action":                 {"代理内核服务操作", "notice"},
 	"/api/v1/nikki/rules":                  {"代理规则变更", "notice"},
 	"/api/v1/system/sqm":                   {"SQM 队列变更", "notice"},
 	"/api/v1/system/wan-reconnect":         {"WAN 重新拨号", "warn"},

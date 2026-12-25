@@ -36,7 +36,7 @@ function TpLinkXdr5410({ size }: { size: "xs" | "sm" | "md" | "lg" }) {
   const antennaCx = [11.5, 43.9, 76.3, 108.7];
   const lg = size === "lg" || size === "md";
   return (
-    <svg viewBox="0 0 120 100" className="h-11 w-11 drop-shadow-[0_3px_6px_rgba(15,23,42,0.45)]" aria-label="TP-LINK 易展 AP">
+    <svg id="hgXdr5410" viewBox="0 0 120 100" className="h-11 w-11 drop-shadow-[0_3px_6px_rgba(15,23,42,0.45)]" aria-label={tr("TP-LINK 易展 AP")}>
       <defs>
         <linearGradient id="hgXdrAnt" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#1b1d1e" />

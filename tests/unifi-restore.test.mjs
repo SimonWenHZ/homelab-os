@@ -868,7 +868,7 @@ test("every hop on the connection path has an icon and weak Wi-Fi is not shown a
   for (const compact of [false, true]) {
     const html = render(ClientPathStrip, { client, snap, compact });
     assert.equal(html.match(/data-hop/g).length, 4);
-    assert.equal(html.match(/id="hgBe6500Side"/g).length, 1);
+    assert.equal(html.match(/id="hgXdr5410"/g).length, 1);
     assert.match(html, /china-telecom\.svg/);
     assert.match(html, /text-\[var\(--u5-bad\)\]/);
   }

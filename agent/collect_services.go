@@ -59,7 +59,10 @@ func readHostServices() []HostServiceTelemetry {
 		name string
 	}{
 		{"dnsmasq", "Dnsmasq DNS / DHCP"},
-		{"nikki", "Mihomo（Nikki）"},
+		// 代理内核的 init 脚本随插件封装不同：OpenClash 是 openclash，早期 Nikki 封装是 nikki。
+		// 谁存在就报谁，名称用该插件自己的叫法，不再挂别人的名字。
+		{"openclash", "OpenClash 代理内核"},
+		{"nikki", "Mihomo 代理内核"},
 		{"tailscale", "Tailscale 外网救援"},
 		{"sqm", "SQM CAKE 防膨胀"},
 		{"dockerd", "Docker 引擎"},
@@ -67,10 +70,18 @@ func readHostServices() []HostServiceTelemetry {
 		{"dropbear", "Dropbear SSH"},
 	}
 	var res []HostServiceTelemetry
+	proxySeen := false
 	for _, d := range defs {
 		initPath := "/etc/init.d/" + d.id
 		if _, err := os.Stat(initPath); err != nil {
 			continue
+		}
+		if d.id == "openclash" || d.id == "nikki" {
+			// 两种封装同时可能装过，只报实际在用的那一个。
+			if proxySeen {
+				continue
+			}
+			proxySeen = true
 		}
 		running := false
 		if out, err := cmdCombinedTimeout(3*time.Second, initPath, "status"); err == nil {

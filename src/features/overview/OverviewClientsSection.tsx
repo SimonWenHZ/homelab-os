@@ -135,7 +135,7 @@ function OverviewSecurityDnsBlock({
   } else {
     securityMetrics.push({
       label: tr("透明流栈"),
-      value: snap.mihomo.tunStack || "tproxy / fw4",
+      value: snap.mihomo.tunStack || "—",
       tone: snap.mihomo.online ? "text-[var(--u5-ok)]" : "text-[var(--u5-ink-2)]",
     });
   }

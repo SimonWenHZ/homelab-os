@@ -1119,8 +1119,8 @@ export const EN: Record<string, string> = {
   // engine/api/gatewayActionsApi.ts
   "节点测速响应": "Node speed test response",
   "DNS 查询": "DNS query",
-  "Nikki 控制": "Nikki control",
-  "Nikki 规则": "Nikki rules",
+  "代理内核控制": "Proxy core control",
+  "代理内核规则": "Proxy core rules",
   "保存失败 (HTTP {0})": "Save failed (HTTP {0})",
   "服务端返回无效响应": "Invalid response from server",
   "SQM 变更响应": "SQM change response",
@@ -1175,8 +1175,9 @@ export const EN: Record<string, string> = {
   "智能家居中枢 (米家 / HomeKit)": "Smart home hub (Mijia / HomeKit)",
   "网盘聚合与 WebDAV (Infuse)": "Cloud drive aggregator & WebDAV (Infuse)",
   "WAN 未拨号": "WAN not connected",
-  "未启动 (Nikki 已停止)": "Not running (Nikki stopped)",
-  "随 Nikki 代理分流": "Follows Nikki proxy routing",
+  "内核未启动": "Core not running",
+  "TP-LINK 易展 AP": "TP-LINK EasyMesh AP",
+  "随代理内核分流": "Follows proxy core routing",
   // engine/normalize/clientsAndPorts.ts
   "智能灯带": "Smart LED strip",
   "无线开关": "Wireless switch",

@@ -316,6 +316,7 @@ type MihomoTelemetry struct {
 	Rates            []RateSample               `json:"rates"`
 	Selections       map[string]string          `json:"selections,omitempty"`
 	MemorySource     string                     `json:"memorySource,omitempty"`
+	TunStack         string                     `json:"tunStack,omitempty"`
 	Online           bool                       `json:"online"`
 	Version          string                     `json:"version"`
 	Mode             string                     `json:"mode"`

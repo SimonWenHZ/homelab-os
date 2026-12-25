@@ -44,7 +44,7 @@ func DefaultSnapshotResources(caddyfilePath string) []SnapshotResource {
 	return []SnapshotResource{
 		{ID: "dhcp", Label: "DHCP 与本地 DNS", Path: "/etc/config/dhcp", Restore: true, Required: true},
 		{ID: "sqm", Label: "SQM 队列", Path: "/etc/config/sqm", Restore: true},
-		{ID: "nikki", Label: "Nikki 混入配置", Path: "/etc/nikki/mixin.yaml", Restore: true},
+		{ID: "nikki", Label: "代理内核混入配置", Path: "/etc/nikki/mixin.yaml", Restore: true},
 		{ID: "firewall", Label: "防火墙", Path: "/etc/config/firewall", Required: true},
 		{ID: "network", Label: "网络接口", Path: "/etc/config/network", Secret: true, Required: true},
 		{ID: "wireless", Label: "无线", Path: "/etc/config/wireless", Secret: true},

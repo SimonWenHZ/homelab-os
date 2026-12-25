@@ -244,19 +244,30 @@ func (a *Agent) recordWAN(t int64, sys SystemTelemetry) []WANHour {
 	return a.rates.wanHours
 }
 
-// /connections may omit memory entirely. Only report the local process RSS
-// when a single matching process can be identified.
-func mihomoRSS() float64 {
-	out, err := cmdOutputTimeout(time.Second, "pidof", "mihomo")
-	ids := strings.Fields(string(out))
-	if err != nil || len(ids) != 1 {
-		return 0
+// The proxy core does not always run under the name "mihomo": OpenClash ships
+// it as /etc/openclash/clash. Accept any known candidate, but only when it
+// resolves to exactly one process, so a wrong guess cannot report another
+// daemon's memory.
+var proxyCoreNames = []string{"mihomo", "clash", "nikki"}
+
+func proxyCorePID() (int, string) {
+	for _, exe := range proxyCoreNames {
+		out, err := cmdOutputTimeout(time.Second, "pidof", exe)
+		ids := strings.Fields(string(out))
+		if err != nil || len(ids) != 1 {
+			continue
+		}
+		pid, err := strconv.Atoi(ids[0])
+		if err != nil || pid < 1 {
+			continue
+		}
+		return pid, exe
 	}
-	pid, err := strconv.Atoi(ids[0])
-	if err != nil || pid < 1 {
-		return 0
-	}
-	status, err := os.ReadFile(filepath.Join("/proc", ids[0], "status"))
+	return 0, ""
+}
+
+func readRSSMB(pid int) float64 {
+	status, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "status"))
 	if err != nil {
 		return 0
 	}
@@ -271,6 +282,118 @@ func mihomoRSS() float64 {
 		}
 	}
 	return 0
+}
+
+// /connections may omit memory entirely. Only report the local process RSS
+// when a single matching process can be identified.
+func mihomoRSS() float64 {
+	pid, _ := proxyCorePID()
+	if pid < 1 {
+		return 0
+	}
+	return readRSSMB(pid)
+}
+
+var (
+	proxyCoreMu    sync.Mutex
+	proxyCoreLabel string
+	proxyCoreAt    time.Time
+)
+
+// proxyCoreStack describes the running core and how traffic reaches it, e.g.
+// "OpenClash / redirect + tproxy". Empty when no core process is found.
+func proxyCoreStack() string {
+	proxyCoreMu.Lock()
+	defer proxyCoreMu.Unlock()
+	if time.Since(proxyCoreAt) < time.Minute {
+		return proxyCoreLabel
+	}
+	label := ""
+	if pid, exe := proxyCorePID(); pid > 0 {
+		name := coreDisplayName(pid, exe)
+		mode := coreStackMode(pid)
+		switch {
+		case name != "" && mode != "":
+			label = name + " / " + mode
+		case name != "":
+			label = name
+		}
+	}
+	proxyCoreLabel, proxyCoreAt = label, time.Now()
+	return label
+}
+
+func coreDisplayName(pid int, exe string) string {
+	bin := exe
+	if raw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline")); err == nil {
+		if parts := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00"); len(parts) > 0 && parts[0] != "" {
+			bin = parts[0]
+		}
+	}
+	lower := strings.ToLower(bin)
+	switch {
+	case strings.Contains(lower, "openclash"):
+		return "OpenClash"
+	case strings.Contains(lower, "nikki"):
+		return "Mihomo"
+	}
+	return strings.ToLower(exe)
+}
+
+// coreStackMode reads the config the core was started with and reports the
+// interception it actually declares: tun, redir, tproxy, or a combination.
+func coreStackMode(pid int) string {
+	raw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+	if err != nil {
+		return ""
+	}
+	args := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
+	path := ""
+	for i := 0; i+1 < len(args); i++ {
+		switch args[i] {
+		case "-f", "-c", "-config", "--config":
+			path = args[i+1]
+		}
+	}
+	if path == "" {
+		return ""
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	tun, redirect, tproxy := false, false, false
+	inTun := false
+	for _, line := range strings.Split(string(body), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			inTun = trimmed == "tun:"
+			if strings.HasPrefix(trimmed, "redir-port:") {
+				redirect = true
+			}
+			if strings.HasPrefix(trimmed, "tproxy-port:") {
+				tproxy = true
+			}
+			continue
+		}
+		if inTun && strings.ReplaceAll(trimmed, " ", "") == "enable:true" {
+			tun = true
+		}
+	}
+	switch {
+	case tun:
+		return "tun"
+	case redirect && tproxy:
+		return "redirect + tproxy"
+	case redirect:
+		return "redirect"
+	case tproxy:
+		return "tproxy"
+	}
+	return ""
 }
 
 // Compact snapshots omit the proxy catalog. Keep just the group selections
