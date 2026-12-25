@@ -105,6 +105,7 @@ func (tc *Collector) RecordConnections(deps PollDeps, now time.Time, payload Con
 	updateProxyRateHistory(summary, previous, now, rawDt, baseline, tick)
 	reconcileMihomoTotalsLocked(tc.Current, totDownDelta, totUpDelta, tick)
 	recordDirectFlowsLocked(tc.Current, directFlows, tick)
+	tc.recordWANCountersLocked(deps, baseline, gapDetected)
 	tc.updateLiveRatesLocked(summary, now, dtSec, baseline, gapDetected, tick)
 
 	if !gapDetected || tick.mutated || sealedRollover || prevActiveConns != tc.ActiveConns {
@@ -442,4 +443,30 @@ func accountMihomoRouteTotals(bk *TrafficMinuteBucket, tick *trafficTickState, c
 		tick.unassignedDown += dDown
 		tick.unassignedUp += dUp
 	}
+}
+
+// recordWANCountersLocked folds the WAN interface byte counters into the active
+// minute bucket. A reboot, a counter reset, a collection gap or an offline
+// sample only re-baselines; it never books a spike.
+func (tc *Collector) recordWANCountersLocked(deps PollDeps, baseline, gapDetected bool) {
+	if deps.ReadWANCounters == nil {
+		return
+	}
+	down, up, ok := deps.ReadWANCounters()
+	if !ok {
+		return
+	}
+	if !tc.wanCountersValid || baseline || gapDetected || down < tc.prevWANDown || up < tc.prevWANUp {
+		tc.prevWANDown, tc.prevWANUp = down, up
+		tc.wanCountersValid = true
+		return
+	}
+	dDown, dUp := down-tc.prevWANDown, up-tc.prevWANUp
+	tc.prevWANDown, tc.prevWANUp = down, up
+	if tc.Current == nil {
+		return
+	}
+	tc.Current.WANDown += dDown
+	tc.Current.WANUp += dUp
+	tc.recordWANSeriesLocked(tc.Current.MinuteUnix, dDown, dUp)
 }

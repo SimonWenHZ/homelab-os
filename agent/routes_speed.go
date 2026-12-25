@@ -167,7 +167,11 @@ func (h speedRoutes) handleProxySpeedtest(w http.ResponseWriter, r *http.Request
 			defer restore()
 			proxyURL, proxyErr := readNikkiMixedProxyURL()
 			if proxyErr != nil || proxyURL == nil {
-				writeJSONStatus(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "无法解析本地 Nikki 代理地址，已中止测速防止误走直连"})
+				msg := "无法解析本地代理地址，已中止测速防止误走直连"
+				if proxyErr != nil {
+					msg = proxyErr.Error()
+				}
+				writeJSONStatus(w, http.StatusBadGateway, map[string]any{"ok": false, "error": msg})
 				return
 			}
 			runRes, runErr := (gatewayBridge{a}).runProxy(r.Context(), gw.ProxyWorkerConfig{

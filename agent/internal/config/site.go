@@ -96,11 +96,14 @@ type SiteConfig struct {
 	Chassis *Chassis `json:"chassis,omitempty"`
 
 	// EscapeInterface is an out-of-band management port that device restrictions never cover.
-	EscapeInterface string                   `json:"escapeInterface,omitempty"`
-	Containers      map[string]ContainerInfo `json:"containers,omitempty"`
-	Autopilot       AutopilotConfig          `json:"autopilot,omitempty"`
-	SpeedTest       SpeedTestConfig          `json:"speedTest,omitempty"`
-	ProxyView       ProxyViewConfig          `json:"proxyView,omitempty"`
+	EscapeInterface string `json:"escapeInterface,omitempty"`
+	// WANInterfaces names the interfaces whose counters are the line truth for
+	// 24h traffic. Empty means the PPPoE session plus any wan* device.
+	WANInterfaces []string                 `json:"wanInterfaces,omitempty"`
+	Containers    map[string]ContainerInfo `json:"containers,omitempty"`
+	Autopilot     AutopilotConfig          `json:"autopilot,omitempty"`
+	SpeedTest     SpeedTestConfig          `json:"speedTest,omitempty"`
+	ProxyView     ProxyViewConfig          `json:"proxyView,omitempty"`
 
 	// Fail-closed corruption markers populated when site.json exists on disk
 	// but fails to read or parse. Never serialized.

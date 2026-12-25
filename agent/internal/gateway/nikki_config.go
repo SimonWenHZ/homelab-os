@@ -142,7 +142,17 @@ func RenderNikkiRules(origBytes []byte, rules []string, expectedVersion string) 
 	return []byte(newContent), nil
 }
 
+// ReadNikkiMixedProxyURL resolves the local mixed HTTP proxy used by the speed
+// tests. The running core's own config wins (it carries both the real port and
+// the `authentication:` pair), Nikki's UCI is the fallback, and the historical
+// 127.0.0.1:7890 default is last.
 func ReadNikkiMixedProxyURL() (*url.URL, error) {
+	if u, err := readRunningCoreProxyURL(); err == nil && u != nil {
+		if u.User == nil && proxyNeedsAuth(u.Host) {
+			return nil, fmt.Errorf("本地代理 %s 要求认证（HTTP 407），但未从代理内核配置读取到账号密码", u.Host)
+		}
+		return u, nil
+	}
 	port := "7890"
 	if b, err := CmdOutputTimeout(3*time.Second, "uci", "-q", "get", "nikki.mixin.mixed_port"); err == nil {
 		if p := strings.TrimSpace(string(b)); p != "" {
@@ -166,6 +176,8 @@ func ReadNikkiMixedProxyURL() (*url.URL, error) {
 	}
 	if user != "" && pass != "" {
 		u.User = url.UserPassword(user, pass)
+	} else if proxyNeedsAuth(u.Host) {
+		return nil, fmt.Errorf("本地代理 %s 要求认证（HTTP 407），但未读取到账号密码", u.Host)
 	}
 	return u, nil
 }

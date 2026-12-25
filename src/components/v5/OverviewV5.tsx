@@ -179,13 +179,19 @@ export function OverviewV5(props: OverviewV5Props) {
   const directGb = snap.mihomo.directTrafficGb;
   const fallbackTotal =
     typeof proxyGb === "number" && typeof directGb === "number" ? proxyGb + directGb : 0;
-  const total24hGb = snap.traffic24h && snap.traffic24h.total > 0 ? snap.traffic24h.total / 1073741824 : fallbackTotal;
-  const proxySharePct =
-    snap.traffic24h && snap.traffic24h.total > 0
-      ? Math.round((snap.traffic24h.proxy / snap.traffic24h.total) * 1000) / 10
-      : fallbackTotal > 0 && typeof proxyGb === "number"
-        ? Math.round((proxyGb / fallbackTotal) * 1000) / 10
-        : 0;
+  // 24 小时总量优先用线路（pppoe-wan）真值；代理占比的分母随之换成线路总量。
+  // 线路计数刚启用或刚重启时窗口内累计偏小，代理流量可能反而大于总量，
+  // 这时给不出有意义的占比，直接隐藏（-1），别显示 0% 或 >100%。
+  const wanTotalBytes = snap.traffic24h && snap.traffic24h.total > 0 ? snap.traffic24h.total : 0;
+  const wanProxyBytes = snap.traffic24h ? snap.traffic24h.proxy : 0;
+  const total24hGb = wanTotalBytes > 0 ? wanTotalBytes / 1073741824 : fallbackTotal;
+  const proxySharePct = wanTotalBytes > 0
+    ? wanProxyBytes <= wanTotalBytes
+      ? Math.round((wanProxyBytes / wanTotalBytes) * 1000) / 10
+      : -1
+    : fallbackTotal > 0 && typeof proxyGb === "number"
+      ? Math.round((proxyGb / fallbackTotal) * 1000) / 10
+      : -1;
 
   const bandClients = useMemo(
     () => wifiClients.filter((c) => (wifiBand === "5G" ? c.band === "5g" : c.band !== "5g")),

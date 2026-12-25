@@ -331,6 +331,7 @@ func (tc *Collector) FlushPendingSealed() bool {
 			tc.pruneOldSegments()
 		}
 	}
+	tc.FlushWanSeries()
 	return tc.FlushDirtyHours() && segmentErr == ""
 }
 

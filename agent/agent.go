@@ -353,6 +353,7 @@ func (a *Agent) initRuntime(cfg Config) {
 	if a.sub.db != nil {
 		dbb.hydrateFromSQLite(a.life.ctx)
 	}
+	a.sub.traffic.LoadWanSeries()
 	a.observeClients()
 }
 

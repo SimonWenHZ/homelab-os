@@ -269,7 +269,7 @@ export function OverviewMobile({
         <button type="button" onClick={onOpenProxy} className="flex min-h-[48px] w-full items-center justify-between px-4 py-2.5 text-left active:bg-[var(--u5-hover)]">
           <span className="text-[var(--u5-ink)]">{tr("代理分流")}</span>
           <span className="u5-mono inline-flex items-center gap-1.5 text-[length:var(--u5-fs-base)] text-[var(--u5-ink-2)]">
-            <span>{snap.mihomo.mode === "rule" ? tr("规则") : snap.mihomo.mode === "global" ? tr("全局") : tr("直连")} {proxySharePct}%</span>
+            <span>{snap.mihomo.mode === "rule" ? tr("规则") : snap.mihomo.mode === "global" ? tr("全局") : tr("直连")}{proxySharePct >= 0 ? ` ${proxySharePct}%` : ""}</span>
             <ChevronRight size={14} className="text-[var(--u5-ink-3)]" />
           </span>
         </button>

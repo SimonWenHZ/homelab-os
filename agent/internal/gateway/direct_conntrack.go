@@ -29,7 +29,11 @@ func conntrackLine(data []byte, atEOF bool) (int, []byte, error) {
 // PollDirectFlows performs ONE unified zero-allocation byte scan of /proc/net/nf_conntrack
 // that simultaneously produces:
 //  1. ConntrackSnapshot (total count + per-LAN-IP original-direction counts, replacing readConntrackStats)
-//  2. Per-flow byte deltas ONLY for Nikki-bypassed MACs, cross-deduplicated against mihomoTuples!
+//  2. Per-flow byte deltas for every LAN client, cross-deduplicated against mihomoTuples.
+//
+// Attribution no longer depends on a Nikki bypass list: on a stock OpenClash/iStoreOS
+// box (no /etc/config/nikki) that gate silently produced zero direct bytes, which is why
+// the panel only ever saw what mihomo itself reported.
 func (t *DirectGatewayTracker) PollDirectFlows(
 	ipToMac map[string]string,
 	mihomoTuples map[DirectFlowKey]struct{},
@@ -46,7 +50,11 @@ func (t *DirectGatewayTracker) PollDirectFlows(
 	t.refreshBypassedMACsLocked(now)
 	t.ingestDnsmasqLogLocked(ipToMac, now)
 
-	ipAddrToStr, bypassedAddrToMAC := t.buildBypassedAddrMapsLocked(ipToMac)
+	ipAddrToStr, lanAddrToMAC := t.buildAddrMapsLocked(ipToMac)
+	if len(lanAddrToMAC) == 0 && len(t.lanPrefixes) == 0 {
+		t.lastActiveCount = 0
+		return nil
+	}
 
 	f, err := os.Open(t.ConntrackPath)
 	if err != nil {
@@ -55,7 +63,7 @@ func (t *DirectGatewayTracker) PollDirectFlows(
 	}
 	defer f.Close()
 
-	candidates, totalCount, perIP, err := t.scanConntrackCandidatesLocked(f, ipAddrToStr, bypassedAddrToMAC, mihomoTuples)
+	candidates, totalCount, perIP, err := t.scanConntrackCandidatesLocked(f, ipAddrToStr, lanAddrToMAC, mihomoTuples)
 	defer func() {
 		clear(candidates)
 		if cap(candidates) <= 4096 {
@@ -74,25 +82,15 @@ func (t *DirectGatewayTracker) PollDirectFlows(
 		PerIP:     perIP,
 	})
 
-	if len(bypassedAddrToMAC) == 0 {
-		t.lastActiveCount = 0
-		for k, st := range t.seen {
-			if now.Sub(st.lastSeen) > flowGraceTTL {
-				delete(t.seen, k)
-			}
-		}
-		t.mapped = nil
-		return nil
-	}
 	previousMapping := t.mapped
-	t.mapped = bypassedAddrToMAC
+	t.mapped = lanAddrToMAC
 
 	return t.reconcileDirectFlowsLocked(candidates, previousMapping, now)
 }
 
-func (t *DirectGatewayTracker) buildBypassedAddrMapsLocked(ipToMac map[string]string) (map[netip.Addr]string, map[netip.Addr]string) {
+func (t *DirectGatewayTracker) buildAddrMapsLocked(ipToMac map[string]string) (map[netip.Addr]string, map[netip.Addr]string) {
 	ipAddrToStr := make(map[netip.Addr]string, len(ipToMac))
-	bypassedAddrToMAC := make(map[netip.Addr]string, len(ipToMac))
+	lanAddrToMAC := make(map[netip.Addr]string, len(ipToMac))
 	for ipStr, rawMAC := range ipToMac {
 		addr, err := netip.ParseAddr(strings.TrimSpace(ipStr))
 		if err != nil {
@@ -102,18 +100,16 @@ func (t *DirectGatewayTracker) buildBypassedAddrMapsLocked(ipToMac map[string]st
 		ipAddrToStr[addr] = ipStr
 		mac := strings.ToUpper(strings.TrimSpace(rawMAC))
 		if mac != "" {
-			if _, ok := t.BypassedMACs[mac]; ok {
-				bypassedAddrToMAC[addr] = mac
-			}
+			lanAddrToMAC[addr] = mac
 		}
 	}
-	return ipAddrToStr, bypassedAddrToMAC
+	return ipAddrToStr, lanAddrToMAC
 }
 
 func (t *DirectGatewayTracker) scanConntrackCandidatesLocked(
 	f *os.File,
 	ipAddrToStr map[netip.Addr]string,
-	bypassedAddrToMAC map[netip.Addr]string,
+	lanAddrToMAC map[netip.Addr]string,
 	mihomoTuples map[DirectFlowKey]struct{},
 ) ([]candidateFlow, int, map[string]int, error) {
 	if cap(t.scanBuf) < 64*1024 {
@@ -125,7 +121,6 @@ func (t *DirectGatewayTracker) scanConntrackCandidatesLocked(
 
 	totalCount := 0
 	perIP := make(map[string]int, 48)
-	hasBypassed := len(bypassedAddrToMAC) > 0
 	candidates := t.candidates[:0]
 
 	for sc.Scan() {
@@ -144,25 +139,21 @@ func (t *DirectGatewayTracker) scanConntrackCandidatesLocked(
 			ipAddrToStr[origSrc] = s
 			perIP[s]++
 		}
-		if !hasBypassed {
-			continue
-		}
-		mac, isBypassed := bypassedAddrToMAC[origSrc]
-		if !isBypassed {
+		mac, knownMAC := lanAddrToMAC[origSrc]
+		_, routerSelf := t.routerLANAddrs[origSrc]
+		if !knownMAC && !routerSelf && !t.inLANPrefixLocked(origSrc) {
 			continue
 		}
 
-		// SLOW PATH (~0.7% of lines): full zero-alloc byte parse ONLY for bypassed LAN devices.
+		// SLOW PATH: full zero-alloc byte parse for every LAN-sourced flow.
 		ct, ok := parseConntrackFlowBytes(line, origSrc, afterSrc)
 		if !ok || ct.mark == 129 { // Nikki TUN
 			continue
 		}
-		if _, isRouterLAN := t.routerLANAddrs[ct.replySrc]; isRouterLAN {
-			if ct.replySport == 7891 || ct.replySport == 7892 || ct.replySport == 1053 || ct.origDport == 53 {
-				continue
-			}
-		}
 		if t.isLocalOrSpecialDestLocked(ct.origDst) {
+			continue
+		}
+		if t.isProxyOrRouterLegLocked(ct) {
 			continue
 		}
 
@@ -186,6 +177,45 @@ func (t *DirectGatewayTracker) scanConntrackCandidatesLocked(
 		})
 	}
 	return candidates, totalCount, perIP, sc.Err()
+}
+
+// inLANPrefixLocked reports whether addr belongs to a LAN subnet. It lets a
+// client keep being counted while its IPv6 privacy address has no neighbour
+// entry yet; that flow is then keyed by address instead of by MAC.
+func (t *DirectGatewayTracker) inLANPrefixLocked(addr netip.Addr) bool {
+	for _, p := range t.lanPrefixes {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// localProxyPorts are the ports the proxy core and its DNS listener own. Traffic
+// that terminates here is already accounted by mihomo; counting the conntrack
+// copy as well is what produced the double counting seen with fake-ip.
+var localProxyPorts = map[uint16]struct{}{
+	7890: {}, 7891: {}, 7892: {}, 7893: {}, 7895: {}, 1053: {},
+}
+
+// isProxyOrRouterLegLocked drops flows that never leave the box: the request leg
+// to a local proxy port, the reply leg coming back from one, DNS, and traffic
+// addressed to the router itself.
+func (t *DirectGatewayTracker) isProxyOrRouterLegLocked(ct parsedConntrackFlow) bool {
+	if _, isRouter := t.selfAddrs[ct.origDst]; isRouter {
+		return true
+	}
+	if _, ok := localProxyPorts[ct.origDport]; ok {
+		if _, isRouter := t.routerLANAddrs[ct.origDst]; isRouter {
+			return true
+		}
+	}
+	if _, isRouter := t.routerLANAddrs[ct.replySrc]; isRouter {
+		if _, ok := localProxyPorts[ct.replySport]; ok {
+			return true
+		}
+	}
+	return ct.origDport == 53 || ct.replySport == 53
 }
 
 func (t *DirectGatewayTracker) reconcileDirectFlowsLocked(

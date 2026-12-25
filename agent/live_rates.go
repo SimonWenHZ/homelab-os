@@ -167,12 +167,15 @@ type trafficTotals = model.TrafficTotals
 
 // Use the same minute boundary and unfiltered counters as 24h analytics.
 // The live header needs neither domain rankings nor another client poll.
+// Total tracks the line counters (pppoe-wan RX/TX) when they are recorded, so
+// the header matches what the ISP billed; Proxy stays mihomo's own total.
 func (tc *TrafficCollector) totals24h(now time.Time) *trafficTotals {
 	cutoff := now.Truncate(time.Minute).Add(-24 * time.Hour).Unix()
 	tc.mu.RLock()
 	defer tc.mu.RUnlock()
 	var totals trafficTotals
 	seen := false
+	wanDown, wanUp := uint64(0), uint64(0)
 	add := func(b *TrafficMinuteBucket) {
 		if b == nil || b.MinuteUnix < cutoff {
 			return
@@ -180,6 +183,8 @@ func (tc *TrafficCollector) totals24h(now time.Time) *trafficTotals {
 		seen = true
 		totals.Proxy += b.ProxyDown + b.ProxyUp
 		totals.Total += b.ProxyDown + b.ProxyUp + b.DirectDown + b.DirectUp
+		wanDown += b.WANDown
+		wanUp += b.WANUp
 	}
 	for _, b := range tc.sealed {
 		add(b)
@@ -187,6 +192,14 @@ func (tc *TrafficCollector) totals24h(now time.Time) *trafficTotals {
 	add(tc.current)
 	if !seen {
 		return nil
+	}
+	// The persisted line series covers restarts; the bucket sum is only a
+	// fallback for the first minutes after an upgrade.
+	if d, u := tc.WanTotalsLocked(cutoff, now.Unix()); d+u > 0 {
+		wanDown, wanUp = d, u
+	}
+	if wanDown+wanUp > 0 {
+		totals.Total = wanDown + wanUp
 	}
 	return &totals
 }

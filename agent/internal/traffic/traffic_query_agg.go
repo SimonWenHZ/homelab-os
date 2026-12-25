@@ -12,21 +12,26 @@ import (
 )
 
 type shortWindowAcc struct {
-	scope            string
-	proxyFilter      string
-	deviceRequested  bool
-	isDeviceSlim     bool
-	deviceMatchKeys  map[string]bool
-	ipToMac          map[string]string
-	macToIPv4        map[string]string
-	stepSec          int64
-	slotMap          map[int64]*TrafficTimelinePoint
-	timelineOrder    []int64
-	insights         *insights.AppInsightsAggregator
-	totalProxyDown   uint64
-	totalProxyUp     uint64
-	totalDirectDown  uint64
-	totalDirectUp    uint64
+	scope           string
+	proxyFilter     string
+	deviceRequested bool
+	isDeviceSlim    bool
+	deviceMatchKeys map[string]bool
+	ipToMac         map[string]string
+	macToIPv4       map[string]string
+	stepSec         int64
+	slotMap         map[int64]*TrafficTimelinePoint
+	timelineOrder   []int64
+	insights        *insights.AppInsightsAggregator
+	totalProxyDown  uint64
+	totalProxyUp    uint64
+	totalDirectDown uint64
+	totalDirectUp   uint64
+	// WANDown/WANUp are the line counters (pppoe-wan RX/TX) for the same
+	// buckets. They stay separate from attribution so the header can report the
+	// real line usage without inflating any device row.
+	totalWANDown     uint64
+	totalWANUp       uint64
 	totalConns       uint32
 	tcpConns         uint32
 	udpConns         uint32
@@ -228,6 +233,8 @@ func (a *shortWindowAcc) ingestGlobalBucket(rawBk, bk *TrafficMinuteBucket, slot
 	a.totalProxyUp += bk.ProxyUp
 	a.totalDirectDown += bk.DirectDown
 	a.totalDirectUp += bk.DirectUp
+	a.totalWANDown += bk.WANDown
+	a.totalWANUp += bk.WANUp
 	a.totalConns += bk.Conns
 	a.domainsTruncated = a.domainsTruncated || bk.DomainsTruncated
 	a.tcpConns += bk.TCPConns

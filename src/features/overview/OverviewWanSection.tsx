@@ -394,7 +394,10 @@ export function OverviewWanSection({
           <div className="flex items-center justify-between py-0.5">
             <span className="text-[var(--u5-ink-2)]">{tr("24 小时流量")}</span>
             <span className="u5-mono font-medium text-[var(--u5-ink)]">
-              {fmtGb(total24hGb)} <span className="text-[var(--u5-ink-3)]">{tr("({0}% 代理)", proxySharePct)}</span>
+              {fmtGb(total24hGb)}{" "}
+              {proxySharePct >= 0 && (
+                <span className="text-[var(--u5-ink-3)]">{tr("({0}% 代理)", proxySharePct)}</span>
+              )}
             </span>
           </div>
           <div className="flex items-center justify-between py-0.5">

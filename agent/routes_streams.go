@@ -185,7 +185,11 @@ func (h streamsRoutes) handleProxySpeedtestStream(w http.ResponseWriter, r *http
 			defer restore()
 			proxyURL, proxyErr := readNikkiMixedProxyURL()
 			if proxyErr != nil || proxyURL == nil {
-				sendSSE(map[string]any{"phase": "error", "error": "无法解析本地 Nikki 代理地址，已中止测速防止误走直连"})
+				msg := "无法解析本地代理地址，已中止测速防止误走直连"
+				if proxyErr != nil {
+					msg = proxyErr.Error()
+				}
+				sendSSE(map[string]any{"phase": "error", "error": msg})
 				return
 			}
 			cfg := gw.ProxyWorkerConfig{

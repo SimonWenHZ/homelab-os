@@ -122,8 +122,8 @@ ipv4     2 tcp      6 7428 ESTABLISHED src=192.0.2.119 dst=1.2.3.4 sport=51000 d
 	}
 
 	flows := tracker.PollDirectFlows(ipToMac, nil, now.Add(2*time.Second))
-	if len(flows) != 2 {
-		t.Fatalf("expected 2 direct flows, got %d: %#v", len(flows), flows)
+	if len(flows) != 3 {
+		t.Fatalf("expected 3 direct flows (a client absent from the Nikki list still counts), got %d: %#v", len(flows), flows)
 	}
 
 	byHost := map[string]DirectFlowEntry{}
@@ -143,6 +143,15 @@ ipv4     2 tcp      6 7428 ESTABLISHED src=192.0.2.119 dst=1.2.3.4 sport=51000 d
 	}
 	if rb.DeltaDown != 640 || rb.DeltaUp != 320 || !rb.IsNew {
 		t.Fatalf("unexpected iot delta: %#v", rb)
+	}
+	// The box this runs on has no /etc/config/nikki: every LAN client must be
+	// attributed, not just the ones listed as bypassed.
+	plain, ok := byHost["1.2.3.4"]
+	if !ok {
+		t.Fatalf("expected the non-bypassed client 1.2.3.4, got %#v", byHost)
+	}
+	if plain.ClientMAC != "02:00:00:00:05:03" || plain.DeltaDown != 5000 || plain.DeltaUp != 1000 {
+		t.Fatalf("unexpected non-bypassed flow: %#v", plain)
 	}
 }
 

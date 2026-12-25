@@ -51,10 +51,14 @@ type DirectFlowEntry struct {
 
 // PollDeps supplies runtime callbacks from the host agent into the collector poll loop.
 type PollDeps struct {
-	FetchConnections         func() (*http.Response, error)
-	MihomoReq                func(method, path string, body io.Reader) (*http.Response, error)
-	IPToMac                  func() map[string]string
-	PollDirectFlows          func(ipToMac map[string]string, tuples map[DirectFlowKey]struct{}, now time.Time) []DirectFlowEntry
+	FetchConnections func() (*http.Response, error)
+	MihomoReq        func(method, path string, body io.Reader) (*http.Response, error)
+	IPToMac          func() map[string]string
+	PollDirectFlows  func(ipToMac map[string]string, tuples map[DirectFlowKey]struct{}, now time.Time) []DirectFlowEntry
+	// ReadWANCounters returns the cumulative byte counters of the internet
+	// interfaces (RX, TX since boot). The header reports this line truth; per
+	// device numbers remain conntrack attribution.
+	ReadWANCounters          func() (downBytes, upBytes uint64, ok bool)
 	ObserveCollectionFailure func(online bool)
 	ObservePassiveTraffic    func(userProxyMbps float64, leafMbps map[string]float64, gap bool)
 }
@@ -116,23 +120,27 @@ type DstIPBucketStat struct {
 type TrafficMinuteBucket struct {
 	Countries        CountryStats `json:"geo,omitempty"`
 	frozen           *minuteRows
-	DomainsTruncated bool                                    `json:"dt,omitempty"`
-	MinuteUnix       int64                                   `json:"m"`
-	ProxyDown        uint64                                  `json:"pd"`
-	ProxyUp          uint64                                  `json:"pu"`
-	DirectDown       uint64                                  `json:"dd"`
-	DirectUp         uint64                                  `json:"du"`
-	Conns            uint32                                  `json:"c"`
-	TCPConns         uint32                                  `json:"tcp"`
-	UDPConns         uint32                                  `json:"udp"`
-	Domains          map[string]*DomainBucketStat            `json:"dom,omitempty"`
-	Clients          map[string]*ClientBucketStat            `json:"cli,omitempty"`
-	Proxies          map[string]*ProxyBucketStat             `json:"prx,omitempty"`
-	Rules            map[string]*RuleBucketStat              `json:"rul,omitempty"`
-	DstIPs           map[string]*DstIPBucketStat             `json:"dip,omitempty"`
-	ClientDomains    map[string]map[string]*DomainBucketStat `json:"cdom,omitempty"`
-	ClientProxies    map[string]map[string]*ProxyBucketStat  `json:"cprx,omitempty"`
-	ProxyDomains     map[string]map[string]*DomainBucketStat `json:"pdom,omitempty"`
+	DomainsTruncated bool   `json:"dt,omitempty"`
+	MinuteUnix       int64  `json:"m"`
+	ProxyDown        uint64 `json:"pd"`
+	ProxyUp          uint64 `json:"pu"`
+	DirectDown       uint64 `json:"dd"`
+	DirectUp         uint64 `json:"du"`
+	// WANDown/WANUp carry the line counters for this minute. They are additive
+	// only: device rows keep reading Proxy+Direct, the header reads these.
+	WANDown       uint64                                  `json:"wd,omitempty"`
+	WANUp         uint64                                  `json:"wu,omitempty"`
+	Conns         uint32                                  `json:"c"`
+	TCPConns      uint32                                  `json:"tcp"`
+	UDPConns      uint32                                  `json:"udp"`
+	Domains       map[string]*DomainBucketStat            `json:"dom,omitempty"`
+	Clients       map[string]*ClientBucketStat            `json:"cli,omitempty"`
+	Proxies       map[string]*ProxyBucketStat             `json:"prx,omitempty"`
+	Rules         map[string]*RuleBucketStat              `json:"rul,omitempty"`
+	DstIPs        map[string]*DstIPBucketStat             `json:"dip,omitempty"`
+	ClientDomains map[string]map[string]*DomainBucketStat `json:"cdom,omitempty"`
+	ClientProxies map[string]map[string]*ProxyBucketStat  `json:"cprx,omitempty"`
+	ProxyDomains  map[string]map[string]*DomainBucketStat `json:"pdom,omitempty"`
 }
 
 type TrafficRatePoint struct {
@@ -262,6 +270,12 @@ type Collector struct {
 	BadDays    map[string]bool
 	SegDir     string
 	legacyPath string
+	// WAN line counters live on their own series so a restart does not truncate
+	// the 24h line total to "since the service started".
+	WanSeriesPath string
+	wanSeries     map[int64]*wanMinute
+	wanPending    []wanMinute
+	wanFileAt     time.Time
 
 	Mu                    sync.RWMutex
 	archiveMu             sync.Mutex
@@ -281,6 +295,9 @@ type Collector struct {
 	countryLiveAt         time.Time
 	prevTotalDown         uint64
 	prevTotalUp           uint64
+	prevWANDown           uint64
+	prevWANUp             uint64
+	wanCountersValid      bool
 	initialized           bool
 	LastPoll              time.Time
 	ActiveConns           int
@@ -319,13 +336,15 @@ func NewCollectorWithMode(dataDir string, sqliteOnly bool) *Collector {
 		EvictedHot: make(map[int64]bool),
 		SegDir:     filepath.Join(dataDir, "traffic"),
 		legacyPath: filepath.Join(dataDir, "traffic-stats.json"),
-		Sealed:     make(map[int64]*TrafficMinuteBucket, 1440),
-		Hourly:     make(map[int64]*HourlyTrafficRollup, 96),
-		Rates:      make([]TrafficRatePoint, 0, 96),
-		seen:       make(map[string]connByteMark),
-		clientLive: make(map[string][2]float64, 32),
-		QueryCache: make(map[string]CachedAnalyticsEntry, 4),
-		sqliteOnly: sqliteOnly,
+
+		WanSeriesPath: filepath.Join(dataDir, "wan-series.ndjson"),
+		Sealed:        make(map[int64]*TrafficMinuteBucket, 1440),
+		Hourly:        make(map[int64]*HourlyTrafficRollup, 96),
+		Rates:         make([]TrafficRatePoint, 0, 96),
+		seen:          make(map[string]connByteMark),
+		clientLive:    make(map[string][2]float64, 32),
+		QueryCache:    make(map[string]CachedAnalyticsEntry, 4),
+		sqliteOnly:    sqliteOnly,
 	}
 	tc.SummaryPtr.Store(&LiveMihomoConnSummary{
 		ConnsByIP:    map[string]int{},

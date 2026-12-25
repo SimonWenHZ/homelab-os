@@ -82,6 +82,9 @@ func (tc *TrafficCollector) pollDeps(a *Agent) traffic.PollDeps {
 	if a != nil && a.sub.autopilot != nil {
 		d.ObservePassiveTraffic = a.sub.autopilot.ObservePassiveTraffic
 	}
+	if a != nil {
+		d.ReadWANCounters = a.readWANCounters
+	}
 	if tc.direct != nil {
 		d.PollDirectFlows = func(ipToMac map[string]string, tuples map[traffic.DirectFlowKey]struct{}, now time.Time) []traffic.DirectFlowEntry {
 			kt := traffic.MapSet(tuples, func(k traffic.DirectFlowKey) directFlowKey {

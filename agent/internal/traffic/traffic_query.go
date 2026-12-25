@@ -222,6 +222,27 @@ func (tc *Collector) Query(ctx context.Context,
 		ratesCopy = []TrafficRatePoint{}
 	}
 
+	// The unfiltered window reports the line counters: on a router every packet
+	// leaves through pppoe-wan, so attribution can only ever be a subset. A
+	// device or proxy filtered window keeps pure attribution, because the line
+	// counters cannot be split by client.
+	totalDown := acc.totalProxyDown + acc.totalDirectDown
+	totalUp := acc.totalProxyUp + acc.totalDirectUp
+	if !deviceRequested && proxyFilter == "" {
+		wanDown, wanUp := acc.totalWANDown, acc.totalWANUp
+		// Buckets rebuilt from SQLite after a restart carry no line counters, so
+		// prefer the persisted line series when it covers this window.
+		tc.Mu.RLock()
+		seriesDown, seriesUp := tc.wanTotalsLocked(startUnix, now.Unix())
+		tc.Mu.RUnlock()
+		if seriesDown+seriesUp > 0 {
+			wanDown, wanUp = seriesDown, seriesUp
+		}
+		if wanDown+wanUp > 0 {
+			totalDown, totalUp = wanDown, wanUp
+		}
+	}
+
 	out := map[string]any{
 		"ok":             true,
 		"window":         windowStr,
@@ -236,8 +257,8 @@ func (tc *Collector) Query(ctx context.Context,
 		"countryRates":   snap.countryRatesCopy,
 		"countryRatesAt": snap.countryRatesAtMs,
 		"summary": map[string]any{
-			"totalDown":     acc.totalProxyDown + acc.totalDirectDown,
-			"totalUp":       acc.totalProxyUp + acc.totalDirectUp,
+			"totalDown":     totalDown,
+			"totalUp":       totalUp,
 			"proxyDown":     acc.totalProxyDown,
 			"proxyUp":       acc.totalProxyUp,
 			"directDown":    acc.totalDirectDown,
