@@ -413,8 +413,7 @@ export function mergeLiveTelemetry(
 
   // Real rule providers from Mihomo /providers/rules
   // 归属内核按遥测下发的真实名称显示，不再写死某个插件名。
-  const coreStack = typeof mihomoRaw?.tunStack === "string" ? mihomoRaw.tunStack.trim() : "";
-  const coreLabel = coreStack ? coreStack.split(" / ")[0].trim() : "";
+  const coreLabel = typeof mihomoRaw?.tunStack === "string" ? mihomoRaw.tunStack.trim() : "";
   const ruleProviderTarget = coreLabel || tr("代理内核");
   const rawRuleProviders = Array.isArray(mihomoRaw?.ruleProviders) ? mihomoRaw.ruleProviders : [];
   const nextRuleProvidersRaw: RuleProvider[] = [];

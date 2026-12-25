@@ -300,8 +300,8 @@ var (
 	proxyCoreAt    time.Time
 )
 
-// proxyCoreStack describes the running core and how traffic reaches it, e.g.
-// "OpenClash / redirect + tproxy". Empty when no core process is found.
+// proxyCoreStack reports the running core by its own name, e.g. "OpenClash".
+// Empty when no core process is found.
 func proxyCoreStack() string {
 	proxyCoreMu.Lock()
 	defer proxyCoreMu.Unlock()
@@ -310,14 +310,7 @@ func proxyCoreStack() string {
 	}
 	label := ""
 	if pid, exe := proxyCorePID(); pid > 0 {
-		name := coreDisplayName(pid, exe)
-		mode := coreStackMode(pid)
-		switch {
-		case name != "" && mode != "":
-			label = name + " / " + mode
-		case name != "":
-			label = name
-		}
+		label = coreDisplayName(pid, exe)
 	}
 	proxyCoreLabel, proxyCoreAt = label, time.Now()
 	return label
@@ -338,62 +331,6 @@ func coreDisplayName(pid int, exe string) string {
 		return "Mihomo"
 	}
 	return strings.ToLower(exe)
-}
-
-// coreStackMode reads the config the core was started with and reports the
-// interception it actually declares: tun, redir, tproxy, or a combination.
-func coreStackMode(pid int) string {
-	raw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
-	if err != nil {
-		return ""
-	}
-	args := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
-	path := ""
-	for i := 0; i+1 < len(args); i++ {
-		switch args[i] {
-		case "-f", "-c", "-config", "--config":
-			path = args[i+1]
-		}
-	}
-	if path == "" {
-		return ""
-	}
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	tun, redirect, tproxy := false, false, false
-	inTun := false
-	for _, line := range strings.Split(string(body), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
-			inTun = trimmed == "tun:"
-			if strings.HasPrefix(trimmed, "redir-port:") {
-				redirect = true
-			}
-			if strings.HasPrefix(trimmed, "tproxy-port:") {
-				tproxy = true
-			}
-			continue
-		}
-		if inTun && strings.ReplaceAll(trimmed, " ", "") == "enable:true" {
-			tun = true
-		}
-	}
-	switch {
-	case tun:
-		return "tun"
-	case redirect && tproxy:
-		return "redirect + tproxy"
-	case redirect:
-		return "redirect"
-	case tproxy:
-		return "tproxy"
-	}
-	return ""
 }
 
 // Compact snapshots omit the proxy catalog. Keep just the group selections
