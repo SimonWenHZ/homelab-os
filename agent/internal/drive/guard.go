@@ -77,9 +77,10 @@ func IsProtectedRelPath(root Root, rel string) bool {
 			return true
 		}
 	}
-	if data := root.dataRel(); data != "" && IsSubpath(strings.ToLower(data), strings.ToLower(trimmed)) {
-		return true
-	}
+	// The agent's own data directory is deliberately not on this denylist: the
+	// file manager is the only way into the volume for a LAN-only console, so
+	// its contents stay listable and writable. Only the secret file names above
+	// and the router system folders below stay blocked.
 	if root.isSystem() {
 		switch segs[0] {
 		case "apps", "hl-home", "homeassistant", "caddy", "docker", "openlist":
@@ -118,10 +119,8 @@ func ProtectedEntry(root Root, dir, name string) bool {
 	if IsProtectedRelPath(root, rel) {
 		return true
 	}
-	// Moving or deleting a parent would take the data directory with it.
-	if data := root.dataRel(); data != "" && rel != "/" && IsSubpath(strings.ToLower(rel), "/"+strings.ToLower(data)) {
-		return true
-	}
+	// The data directory and its parents are usable like any other folder; only
+	// the secret file names and system folders below stay blocked.
 	if !root.isSystem() {
 		return false
 	}

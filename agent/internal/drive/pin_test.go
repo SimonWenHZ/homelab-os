@@ -100,13 +100,24 @@ func TestProtectionFollowsConfiguredPaths(t *testing.T) {
 	}
 	roots := RootsFromSite(site)
 	data, media := roots[0], roots[1]
-	for _, rel := range []string{"/apps/x", "/docker", "/srv/console", "/srv/console/agent.env", "/srv/console/dist/index.html"} {
+	for _, rel := range []string{"/apps/x", "/docker"} {
 		if !IsProtectedRelPath(data, rel) {
 			t.Errorf("%s must be protected on the application disk", rel)
 		}
 	}
-	if !ProtectedEntry(data, "/", "srv") {
-		t.Error("the parent of the data directory must not be movable")
+	// The console's own data directory is open to the file manager: a LAN-only
+	// panel needs to be able to manage its own deployment folder.
+	for _, rel := range []string{"/srv/console", "/srv/console/dist/index.html"} {
+		if IsProtectedRelPath(data, rel) {
+			t.Errorf("%s must stay usable by the file manager", rel)
+		}
+	}
+	// Secret file names stay blocked even inside the open data directory.
+	if !IsProtectedRelPath(data, "/srv/console/agent.env") {
+		t.Error("environment files must stay blocked")
+	}
+	if ProtectedEntry(data, "/", "srv") {
+		t.Error("the data directory and its parents must be movable")
 	}
 	if ProtectedEntry(data, "/", "photos") || IsProtectedRelPath(data, "/srv/other") {
 		t.Error("ordinary folders must stay usable")
