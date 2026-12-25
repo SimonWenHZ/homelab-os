@@ -144,7 +144,7 @@ export function SpeedV5({ snap, mode, modePicker, onRunningChange }: SpeedV5Prop
     mode === "wan"
       ? {
           title: latestRun?.target ? latestRun.target.replace(/\s*\u00b7\s*/g, " / ") : tr("自动优选节点"),
-          subtitle: tr("公网多流测速"),
+          subtitle: tr("镜像下行 · 节点上传"),
         }
       : mode === "lan"
         ? {
@@ -189,6 +189,7 @@ export function SpeedV5({ snap, mode, modePicker, onRunningChange }: SpeedV5Prop
           liveJitter={runner.liveJitter}
           downSamples={runner.downSamples}
           upSamples={runner.upSamples}
+          downLowerBound={runner.downLowerBound}
           phaseText={runner.phaseText}
           errorMsg={runner.errorMsg}
           bufferbloatGrade={bufferbloatGrade}

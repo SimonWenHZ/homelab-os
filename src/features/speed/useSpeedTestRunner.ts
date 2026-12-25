@@ -58,6 +58,8 @@ interface LiveMeasurements {
   jitter: number | null;
   downSamples: SpeedSample[];
   upSamples: SpeedSample[];
+  /** True when the downstream figure is a floor measured on one public mirror stream. */
+  downLowerBound: boolean;
 }
 
 interface RunState {
@@ -74,6 +76,7 @@ const EMPTY_LIVE: LiveMeasurements = {
   jitter: null,
   downSamples: [],
   upSamples: [],
+  downLowerBound: false,
 };
 
 interface StreamCallbacks {
@@ -91,7 +94,15 @@ function openWanSpeedStream(cb: StreamCallbacks) {
     ms?: number;
     message?: string;
     error?: string;
-    result?: { downMbps: number; upMbps: number; latencyMs: number; jitterMs: number; server?: string };
+    result?: {
+      downMbps: number;
+      upMbps: number;
+      latencyMs: number;
+      jitterMs: number;
+      server?: string;
+      downLowerBound?: boolean;
+      downSource?: string;
+    };
   }>(`/api/v1/speedtest/stream?t=${Date.now()}`, {
     idleTimeoutMs: 30_000,
     onMessage: (msg) => {
@@ -128,7 +139,14 @@ function openWanSpeedStream(cb: StreamCallbacks) {
           });
           return;
         }
-        cb.setLive((prev) => ({ ...prev, down: msg.result!.downMbps, up: msg.result!.upMbps, ping: msg.result!.latencyMs, jitter: msg.result!.jitterMs }));
+        cb.setLive((prev) => ({
+          ...prev,
+          down: msg.result!.downMbps,
+          up: msg.result!.upMbps,
+          ping: msg.result!.latencyMs,
+          jitter: msg.result!.jitterMs,
+          downLowerBound: msg.result!.downLowerBound === true,
+        }));
         cb.setRunState({ stage: "done", running: false, errorMsg: null, phaseText: msg.result.server ? tr("已完成 ({0})", msg.result.server) : tr("已完成") });
         void cb.reloadHistory();
       } else if (msg.phase === "error") {
@@ -531,6 +549,7 @@ export function useSpeedTestRunner({
     liveJitter: live.jitter,
     downSamples: live.downSamples,
     upSamples: live.upSamples,
+    downLowerBound: live.downLowerBound,
     history: historyState.items,
     historyLoading: historyState.loading,
     historyError: historyState.error,

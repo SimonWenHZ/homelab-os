@@ -4,6 +4,7 @@ import type { EthernetPort, FanTelemetry, NetworkSnapshot } from "../../types/ne
 import { DeviceIcon } from "../../components/DeviceIcon";
 import { N150Chassis, type Perspective } from "../../components/N150Chassis";
 import { FrontInspector, FrontPorts } from "../../components/N150ChassisTwin";
+import { portRoleLabel } from "../../lib/portLabel.ts";
 import {
   DualAreaChart,
   InsetKeyValueRow,
@@ -313,7 +314,7 @@ export function PortLinkTableSection({
                 <td className="u5-mono font-semibold uppercase">{p.id}</td>
                 <td className="w-full">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-[var(--u5-ink)]">{p.role}</span>
+                    <span className="font-medium text-[var(--u5-ink)]">{portRoleLabel(p.role)}</span>
                     <PortPeerIcon port={p} size={20} />
                     <span className="w-0 flex-1 truncate text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]" title={portPeerName(p)}>
                       {portPeerName(p) || tr("未接入")}

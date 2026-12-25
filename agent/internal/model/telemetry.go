@@ -424,6 +424,11 @@ type SpeedTestResult struct {
 	Server    string  `json:"server"`
 	ISP       string  `json:"isp"`
 	Timestamp string  `json:"timestamp"`
+	// DownLowerBound marks a downstream figure measured on one TCP stream against
+	// a public mirror. It is a floor: the line may still be faster.
+	DownLowerBound bool `json:"downLowerBound,omitempty"`
+	// DownSource names the mirror that produced the downstream figure.
+	DownSource string `json:"downSource,omitempty"`
 }
 
 type SpeedSample struct {

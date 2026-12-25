@@ -365,43 +365,6 @@ export function SettingsSectionBody({
     );
   }
 
-  if (active === "vpn") {
-    return (
-      <section className="u5-m-card flex flex-col gap-4 p-4 lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:p-0 lg:!shadow-none">
-        <div className="flex items-center justify-between">
-          <span className="u5-sec-title">{tr("Tailscale 子网路由")}</span>
-          <span
-            className={`u5-badge ${
-              snap.tailscale.online
-                ? "bg-[var(--u5-ok-soft)] text-[var(--u5-ok)]"
-                : "bg-[var(--u5-subtle)] text-[var(--u5-ink-3)]"
-            }`}
-          >
-            {snap.tailscale.online ? tr("在线托管中") : tr("离线")}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-x-8 gap-y-3 py-1 text-[length:var(--u5-fs-sm)] sm:grid-cols-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-3)]">{tr("子网路由宣告")}</span>
-            <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">{snap.tailscale.subnet || "—"}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-3)]">{tr("Tailscale 版本")}</span>
-            <span className="u5-mono truncate text-right text-[var(--u5-ink)]">{snap.tailscale.version || "—"}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-3)]">{tr("直连节点")}</span>
-            <span className="u5-mono whitespace-nowrap text-[var(--u5-ok)]">{tr("{0} 台", snap.tailscale.directPeers)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-3)]">{tr("中继节点")}</span>
-            <span className="u5-mono whitespace-nowrap text-[var(--u5-ink-2)]">{tr("{0} 台", snap.tailscale.relayPeers)}</span>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   if (active === "sqm") {
     return (
       <>

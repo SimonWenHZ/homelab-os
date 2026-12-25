@@ -10,8 +10,8 @@ import { OverviewClientsSection, type SignalDot } from "./OverviewClientsSection
 
 export interface OverviewDesktopProps {
   snap: NetworkSnapshot;
-  sidebarTab: "wan1" | "tailscale";
-  onSidebarTabChange: (tab: "wan1" | "tailscale") => void;
+  sidebarTab: "wan1" | "lan";
+  onSidebarTabChange: (tab: "wan1" | "lan") => void;
   wifiBand: "2.4G" | "5G";
   onWifiBandChange: (band: "2.4G" | "5G") => void;
   pings: PingProbeItem[] | null;

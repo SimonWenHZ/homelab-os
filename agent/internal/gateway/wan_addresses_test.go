@@ -263,3 +263,14 @@ func TestWANCheckpointRecoversPartialCommit(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveWANSummaryKeepsPrefixWithoutJournal(t *testing.T) {
+	if got := liveWANSummary(WANAssignment{}, time.Unix(0, 0)); got != nil {
+		t.Fatalf("empty assignment must not publish a summary, got %+v", got)
+	}
+	now := time.Unix(1766_600_000, 0)
+	got := liveWANSummary(WANAssignment{IP: "100.64.7.9", Prefix: "2001:db8:6500::/56"}, now)
+	if got == nil || got.IP != "100.64.7.9" || got.Prefix != "2001:db8:6500::/56" || !got.Observed.Equal(now) {
+		t.Fatalf("live summary mismatch: %+v", got)
+	}
+}

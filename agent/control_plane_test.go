@@ -19,21 +19,30 @@ func TestMutationContract(t *testing.T) {
 	installTestSite(t)
 	service := securityMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	for _, tc := range []struct {
-		method, host, origin, site, path string
-		want                             int
+		method, host, origin, site, path, referer string
+		want                                      int
 	}{
-		{"POST", "console.example", "", "", "/api/v1/service", 403},
-		{"POST", "console.example", "http://console.example", "", "/api/v1/service", 204},
-		{"POST", "console.example", "http://console.example", "cross-site", "/api/v1/service", 403},
-		{"POST", "console.example", "null", "", "/api/v1/service", 403},
-		{"POST", "speed.example", "http://speed.example", "", "/api/v1/service", 403},
-		{"POST", "speed.example", "http://speed.example", "", "/api/v1/lan-speed/up", 204},
-		{"GET", "speed.example", "", "same-origin", "/api/v1/speedtest/stream", 204},
-		{"GET", "speed.example", "", "", "/api/v1/speedtest/stream", 403},
-		{"POST", "speed.example", "http://speed.example", "", "/api/v1/speedtest", 204},
-		{"GET", "console.example", "", "same-origin", "/api/v1/speedtest/stream", 204},
-		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", 403},
-		{"GET", "console.example", "", "", "/api/v1/health", 204},
+		{"POST", "console.example", "", "", "/api/v1/service", "", 403},
+		{"POST", "console.example", "http://console.example", "", "/api/v1/service", "", 204},
+		{"POST", "console.example", "http://console.example", "cross-site", "/api/v1/service", "", 403},
+		{"POST", "console.example", "null", "", "/api/v1/service", "", 403},
+		// A same-host Referer never authorises a write on its own.
+		{"POST", "console.example", "", "", "/api/v1/service", "http://console.example/settings", 403},
+		{"POST", "speed.example", "http://speed.example", "", "/api/v1/service", "", 403},
+		{"POST", "speed.example", "http://speed.example", "", "/api/v1/lan-speed/up", "", 204},
+		{"GET", "speed.example", "", "same-origin", "/api/v1/speedtest/stream", "", 204},
+		{"GET", "speed.example", "", "", "/api/v1/speedtest/stream", "", 403},
+		{"POST", "speed.example", "http://speed.example", "", "/api/v1/speedtest", "", 204},
+		{"GET", "console.example", "", "same-origin", "/api/v1/speedtest/stream", "", 204},
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "", 403},
+		// The console opens the SSE stream without Origin or Sec-Fetch-Site but
+		// always sends its own Referer; a foreign one must still be rejected.
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "http://console.example/speed", 204},
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "http://evil.example/speed", 403},
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "https://console.example/speed", 403},
+		{"GET", "console.example", "", "cross-site", "/api/v1/speedtest/stream", "http://console.example/speed", 403},
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "http://console.example:4180/speed", 403},
+		{"GET", "console.example", "", "", "/api/v1/health", "", 204},
 	} {
 		rr := httptest.NewRecorder()
 		r := httptest.NewRequest(tc.method, tc.path, nil)
@@ -41,6 +50,9 @@ func TestMutationContract(t *testing.T) {
 		r.RemoteAddr = "127.0.0.1:4321"
 		r.Header.Set("Origin", tc.origin)
 		r.Header.Set("Sec-Fetch-Site", tc.site)
+		if tc.referer != "" {
+			r.Header.Set("Referer", tc.referer)
+		}
 		service.ServeHTTP(rr, r)
 		if rr.Code != tc.want {
 			t.Errorf("%v = %d", tc, rr.Code)

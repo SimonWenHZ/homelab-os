@@ -39,6 +39,7 @@ import { safeLocalGet, safeLocalRemove, safeLocalSet } from "../lib/storage";
 import { telemetryStore } from "../store/telemetryStore";
 import type { ClientDevice, DeviceKind, NetworkSnapshot } from "../types/network";
 import type { V5Module } from "./v5/UniFiShell";
+import { portRoleLabel } from "../lib/portLabel.ts";
 
 /** Where a result leads. App owns navigation; search only names the place. */
 export type SearchTarget =
@@ -100,7 +101,6 @@ const PAGES: SearchItem[] = [
   page("files", tr("文件浏览"), { module: "drive", tab: "files" }, tr("drive files 文件 共享")),
   page("mounts", tr("挂载状态"), { module: "drive", tab: "usage" }, tr("drive mount 挂载")),
   page("settings-plugins", tr("系统设置与服务"), { module: "settings" }, tr("settings 设置 服务 重启 通知 webhook telegram 暴露 端口转发 upnp sqm")),
-  page("settings-remote", tr("远程与 HTTPS"), { module: "settings", tab: "vpn" }, tr("settings 设置 远程 https tailscale")),
   page("settings-console", tr("外观与关于"), { module: "settings", tab: "system" }, tr("settings 设置 主题 外观 版本")),
 ];
 
@@ -151,6 +151,8 @@ export function readSearchHistory(): SearchHistoryEntry[] {
           x.target &&
           typeof x.target === "object",
       )
+      // A saved page that no longer exists must not reopen into nothing.
+      .filter((x) => !x.id.startsWith("page:") || PAGES.some((p) => p.id === x.id))
       .map(upgradeHistoryEntry)
       .slice(0, MAX_HISTORY_ITEMS);
   } catch (err) {
@@ -196,9 +198,9 @@ function buildSearchIndex(
     items.push({
       id: "port:" + p.id,
       label: p.id.toUpperCase(),
-      sub: [p.role, p.connectedTo].filter(Boolean).join(" "),
+      sub: [portRoleLabel(p.role), p.connectedTo].filter(Boolean).join(" "),
       group: tr("网口"),
-      text: [p.id, p.label, p.role, p.connectedTo].join(" ").toLowerCase(),
+      text: [p.id, p.label, p.role, portRoleLabel(p.role), p.connectedTo].join(" ").toLowerCase(),
       target: toHardware,
     });
   }

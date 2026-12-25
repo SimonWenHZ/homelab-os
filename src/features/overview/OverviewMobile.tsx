@@ -275,12 +275,6 @@ export function OverviewMobile({
             <ChevronRight size={14} className="text-[var(--u5-ink-3)]" />
           </span>
         </button>
-        <div className="flex min-h-[48px] items-center justify-between px-4 py-2.5">
-          <span className="text-[var(--u5-ink)]">Tailscale</span>
-          <span className={`u5-mono text-[length:var(--u5-fs-base)] ${snap.tailscale.online ? "text-[var(--u5-ok)]" : "text-[var(--u5-ink-3)]"}`}>
-            {snap.tailscale.online ? snap.tailscale.subnet || tr("在线") : tr("离线")}
-          </span>
-        </div>
         <button type="button" onClick={onOpenHardware} className="flex min-h-[48px] w-full items-center justify-between px-4 py-2.5 text-left active:bg-[var(--u5-hover)]">
           <span className="text-[var(--u5-ink)]">{tr("网关负载与温控")}</span>
           <span className="u5-mono inline-flex items-center gap-1.5 text-[length:var(--u5-fs-base)] text-[var(--u5-ink-2)]">

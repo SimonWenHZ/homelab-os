@@ -67,7 +67,7 @@ const VALID_TABS: Record<V5Module, readonly string[]> = {
   docker: ["main"],
   drive: ["usage", "files", "wake", "smart", "samba"] satisfies readonly DriveSection[],
   // "main" is the index on phones and the first section on desktop.
-  settings: ["main", "firewall", "wan", "lan", "dns", "portforward", "ddns", "vpn", "sqm", "crontab", "system"] satisfies readonly ("main" | SettingKey)[],
+  settings: ["main", "firewall", "wan", "lan", "dns", "portforward", "ddns", "sqm", "crontab", "system"] satisfies readonly ("main" | SettingKey)[],
 };
 
 const ROUTE_STORAGE_KEY = "hl-route-v6";

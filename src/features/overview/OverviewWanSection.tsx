@@ -193,8 +193,8 @@ export function OverviewThroughputPanel({
 
 export interface OverviewWanSidebarProps {
   snap: NetworkSnapshot;
-  sidebarTab: "wan1" | "tailscale";
-  onSidebarTabChange: (tab: "wan1" | "tailscale") => void;
+  sidebarTab: "wan1" | "lan";
+  onSidebarTabChange: (tab: "wan1" | "lan") => void;
   pings: PingProbeItem[] | null;
   upPorts: number;
   onlineCount: number;
@@ -247,6 +247,31 @@ export function OverviewWanSection({
           color: "var(--u5-blue)",
           conns: a.connections,
         }));
+  // The LAN tab answers "what does the wired side look like" without repeating
+  // the WAN panel: address, client split by access band, port count, AP uplinks.
+  const lanOnline = snap.clients.reduce(
+    (acc, c) => {
+      if (!c.online) return acc;
+      if (c.band === "wired") acc.wired += 1;
+      else if (c.band === "5g" || c.band === "2.4g" || c.band === "iot") acc.wireless += 1;
+      return acc;
+    },
+    { wired: 0, wireless: 0 },
+  );
+  const lanPorts = snap.ports.reduce(
+    (acc, p) => {
+      if (p.role !== "LAN") return acc;
+      acc.total += 1;
+      if (p.status.startsWith("up")) acc.up += 1;
+      return acc;
+    },
+    { up: 0, total: 0 },
+  );
+  const backhaul = {
+    online: snap.apNodes.filter((n) => n.online).length,
+    // A wireless uplink reports a backhaul signal level; wired ones never do.
+    wired: snap.apNodes.every((n) => n.backhaulSignalDbm == null),
+  };
 
   return (
     <aside className="u5-sticky-rail u5-pane-scroll flex min-h-0 flex-col justify-start gap-4 border-r border-[var(--u5-hairline)] bg-[var(--u5-canvas)] px-5 py-4">
@@ -285,8 +310,8 @@ export function OverviewWanSection({
           value={sidebarTab}
           onChange={onSidebarTabChange}
           options={[
-            { id: "wan1", label: "WAN1" },
-            { id: "tailscale", label: "Tailscale" },
+            { id: "wan1", label: "WAN" },
+            { id: "lan", label: "LAN" },
           ]}
         />
 
@@ -328,27 +353,25 @@ export function OverviewWanSection({
         ) : (
           <div className="flex flex-col text-[length:var(--u5-fs-sm)]">
             <div className="flex items-center justify-between gap-3 py-[3px]">
-              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("运行状态")}</span>
-              <span className="whitespace-nowrap font-medium text-[var(--u5-ok)]">
-                {snap.tailscale.online ? tr("子网网关在线") : tr("未启动")}
-              </span>
+              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">LAN IPv4</span>
+              <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">{snap.router.gatewayIp || "-"}</span>
             </div>
             <div className="flex items-center justify-between gap-3 py-[3px]">
-              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("宣告子网")}</span>
-              <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">
-                {snap.tailscale.subnet || "—"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-[3px]">
-              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("节点版本")}</span>
-              <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">
-                {snap.tailscale.version || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-[3px]">
-              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("直连 / 中继")}</span>
+              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("在线终端")}</span>
               <span className="u5-mono whitespace-nowrap font-medium text-[var(--u5-ink)]">
-                {tr("{0} 直连 / {1} 中继", snap.tailscale.directPeers, snap.tailscale.relayPeers)}
+                {lanOnline.wired} {tr("有线")} / {lanOnline.wireless} {tr("无线")}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-[3px]">
+              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("LAN 口")}</span>
+              <span className="u5-mono whitespace-nowrap font-medium text-[var(--u5-ink)]">
+                {lanPorts.up}/{lanPorts.total} {tr("已连")}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-[3px]">
+              <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("AP 回程")}</span>
+              <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">
+                {backhaul.online}/{snap.apNodes.length} {backhaul.wired ? tr("有线回程") : tr("混合回程")}
               </span>
             </div>
           </div>
@@ -437,17 +460,8 @@ export function OverviewWanSection({
       <section className="flex flex-col gap-1.5 border-t border-[var(--u5-hairline)] pt-3.5">
         <div className="flex items-center justify-between">
           <span className="text-[length:var(--u5-fs-sm)] font-semibold text-[var(--u5-ink)]">{tr("服务与存储")}</span>
-          <span className="text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ok)]">
-            {snap.tailscale.online ? tr("已接管") : tr("待机")}
-          </span>
         </div>
         <div className="flex flex-col text-[length:var(--u5-fs-sm)]">
-          <div className="flex items-center justify-between gap-3 py-[2px]">
-            <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">Tailscale</span>
-            <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">
-              {snap.tailscale.online ? snap.tailscale.subnet || tr("在线") : tr("未连接")}
-            </span>
-          </div>
           <div className="flex items-center justify-between gap-3 py-[2px]">
             <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("容器服务")}</span>
             <button type="button" onClick={onOpenDocker} className="u5-mono whitespace-nowrap font-medium text-[var(--u5-ok)] hover:underline">

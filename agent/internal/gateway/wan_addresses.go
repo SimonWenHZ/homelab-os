@@ -368,7 +368,7 @@ type WatchWANDeps struct {
 }
 
 func WatchWANAddresses(ctx context.Context, deps WatchWANDeps) {
-	if deps.Dir == "" || deps.BootID == "" {
+	if deps.BootID == "" {
 		return
 	}
 	j := WANJournal{Dir: deps.Dir, Audit: deps.Audit, OnChange: deps.OnAddressChange}
@@ -384,16 +384,23 @@ func WatchWANAddresses(ctx context.Context, deps WatchWANDeps) {
 		if now.Year() >= 2025 {
 			var summary *model.WANAddressSummary
 			var err error
-			if deps.VolumeReady != nil && !deps.VolumeReady() {
+			switch {
+			case deps.Dir == "":
+				// The data directory sits on a volume the site marks as spinning (or is
+				// unset), so DataFile() deliberately disables journaling there. The live
+				// reading is still published so the overview can show the carrier prefix;
+				// only the counters (uptime, redials, prefix changes) stay empty.
+				summary = liveWANSummary(state, now)
+			case deps.VolumeReady != nil && !deps.VolumeReady():
 				err = errors.New("WAN journal volume offline")
-			} else {
+			default:
 				summary, err = j.Observe(now, state)
 			}
 			if err != nil {
 				if !failed {
 					log.Print("WAN address journal unavailable, retrying")
 				}
-				summary = &model.WANAddressSummary{IP: state.IP, Prefix: state.Prefix, Observed: now}
+				summary = liveWANSummary(state, now)
 			}
 			failed = err != nil
 			if deps.Health != nil {
@@ -409,4 +416,13 @@ func WatchWANAddresses(ctx context.Context, deps WatchWANDeps) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// liveWANSummary is the journal-free view of a WAN assignment: enough for the
+// overview panel to show the address and carrier prefix, with no history.
+func liveWANSummary(state WANAssignment, now time.Time) *model.WANAddressSummary {
+	if state.IP == "" && state.Prefix == "" {
+		return nil
+	}
+	return &model.WANAddressSummary{IP: state.IP, Prefix: state.Prefix, Observed: now}
 }

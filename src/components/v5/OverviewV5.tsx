@@ -78,7 +78,7 @@ export function OverviewV5(props: OverviewV5Props) {
     [props.snap, storeSlice],
   );
   const compact = useCompactLayout();
-  const [sidebarTab, setSidebarTab] = useState<"wan1" | "tailscale">("wan1");
+  const [sidebarTab, setSidebarTab] = useState<"wan1" | "lan">("wan1");
   const [wifiBand, setWifiBand] = useState<"2.4G" | "5G">("5G");
   const [pings, setPings] = useState<PingProbeItem[] | null>(null);
 

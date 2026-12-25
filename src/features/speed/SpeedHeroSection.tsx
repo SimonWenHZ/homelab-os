@@ -476,6 +476,7 @@ export function SpeedHeroSection({
   liveJitter,
   downSamples,
   upSamples,
+  downLowerBound,
   phaseText,
   errorMsg,
   bufferbloatGrade,
@@ -498,6 +499,7 @@ export function SpeedHeroSection({
   liveJitter: number | null;
   downSamples: SpeedSample[];
   upSamples: SpeedSample[];
+  downLowerBound?: boolean;
   phaseText: string;
   errorMsg: string | null;
   bufferbloatGrade?: string;
@@ -572,6 +574,10 @@ export function SpeedHeroSection({
                     !isDone && shownDown == null ? "text-[var(--u5-ink-3)] opacity-50" : ""
                   }`}
                 >
+                  {/* The downstream half is measured on one public-mirror stream, so it is a floor. */}
+                  {isDone && downLowerBound && (
+                    <span className="mr-0.5 align-top text-[length:var(--u5-fs-md)] font-normal text-[var(--u5-ink-3)]">≥</span>
+                  )}
                   {fmtSpeedDigits(shownDown)}
                 </span>
               </div>

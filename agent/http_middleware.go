@@ -65,11 +65,27 @@ func isPrivateClientIPForSite(ipStr string, site *config.SiteConfig) bool {
 }
 
 func isSameOrigin(rawOrigin string, r *http.Request) bool {
-	if rawOrigin == "" {
+	return matchRequestHost(rawOrigin, r, false)
+}
+
+// isSameSiteReferer accepts a Referer that names this exact host. A local page that
+// navigated without Origin and without Sec-Fetch-Site still sends one, and a
+// cross-site document cannot forge it for our host, so it is safe to fall back to.
+func isSameSiteReferer(rawReferer string, r *http.Request) bool {
+	return matchRequestHost(rawReferer, r, true)
+}
+
+// matchRequestHost compares a browser-supplied origin or referer URL with the
+// request host. Origins must be a bare scheme://host; referers may carry a path.
+func matchRequestHost(raw string, r *http.Request, allowPath bool) bool {
+	if raw == "" {
 		return false
 	}
-	u, err := url.Parse(rawOrigin)
-	if err != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+		return false
+	}
+	if !allowPath && u.Path != "" {
 		return false
 	}
 	expectedProto := "http"
@@ -227,11 +243,17 @@ func securityMiddleware(next http.Handler) http.Handler {
 		isSideEffect := strings.HasPrefix(r.URL.Path, "/api/") && (r.Method != http.MethodGet && r.Method != http.MethodHead || strings.HasSuffix(r.URL.Path, "/stream"))
 		if isSideEffect {
 			origin := r.Header.Get("Origin")
-			if !(origin == "" && r.Method == http.MethodGet && r.Header.Get("Sec-Fetch-Site") == "same-origin") && !isSameOrigin(origin, r) {
+			secFetch := r.Header.Get("Sec-Fetch-Site")
+			allowed := (origin == "" && r.Method == http.MethodGet && secFetch == "same-origin") || isSameOrigin(origin, r)
+			if !allowed && origin == "" && secFetch == "" && r.Method == http.MethodGet {
+				// Browsers omit Origin and Sec-Fetch-Site on some local
+				// navigations; the Referer still has to name this host.
+				allowed = isSameSiteReferer(r.Header.Get("Referer"), r)
+			}
+			if !allowed {
 				writeAPIError(w, http.StatusForbidden, httpx.CodeForbidden, "cross-origin request blocked")
 				return
 			}
-			secFetch := r.Header.Get("Sec-Fetch-Site")
 			if secFetch != "" && secFetch != "same-origin" && secFetch != "none" {
 				writeAPIError(w, http.StatusForbidden, httpx.CodeForbidden, "cross-site request blocked")
 				return

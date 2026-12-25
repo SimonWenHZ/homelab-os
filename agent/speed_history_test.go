@@ -157,22 +157,25 @@ func TestWANTransferSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := measureWAN(server, "local", meter, json.NewEncoder(&buf)); err != nil {
+	// The downstream figure now arrives from the public-mirror measurement, so the
+	// upload half is exercised with a fixed one.
+	down := gw.WANDownloadResult{Mbps: 321.5, Source: "清华 TUNA"}
+	if err := measureWAN(server, "local", meter, json.NewEncoder(&buf), down); err != nil {
 		t.Fatal(err)
 	}
-	result, down, up, err := readWANEvents(&buf, nil)
+	result, _, up, err := readWANEvents(&buf, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	samples := map[string]SpeedSamples{"down": down, "up": up}
-	if result == nil || !result.HasResult || result.DownMbps <= 0 || result.UpMbps <= 0 {
+	samples := map[string]SpeedSamples{"up": up}
+	if result == nil || !result.HasResult || result.UpMbps <= 0 || result.DownMbps != down.Mbps || !result.DownLowerBound || result.DownSource != down.Source {
 		t.Fatalf("missing result: %+v", result)
 	}
 	// Everything the library counted crossed our sockets, plus HTTP overhead.
-	if result.DownBytes <= client.GetTotalDownload() || result.UpBytes < 64<<10 {
-		t.Fatalf("data used is incomplete: down=%d (payload %d) up=%d", result.DownBytes, client.GetTotalDownload(), result.UpBytes)
+	if result.UpBytes < 64<<10 {
+		t.Fatalf("data used is incomplete: down=%d up=%d", result.DownBytes, result.UpBytes)
 	}
-	for _, dir := range []string{"down", "up"} {
+	for _, dir := range []string{"up"} {
 		points := samples[dir]
 		if len(points) < 3 || !points.Valid() || points[len(points)-1].Ms < 900 {
 			t.Fatalf("bad %s samples: %v", dir, points)

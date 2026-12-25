@@ -10,7 +10,6 @@ import {
   IconServer as Server,
   IconShield as Shield,
   IconSliders as Sliders,
-  IconKey as KeyRound,
 } from "../../components/v5/KubaiIcons";
 
 export type SettingKey =
@@ -20,7 +19,6 @@ export type SettingKey =
   | "dns"
   | "portforward"
   | "ddns"
-  | "vpn"
   | "sqm"
   | "crontab"
   | "system";
@@ -47,14 +45,13 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "dns", label: tr("自定义 DNS"), icon: Sliders },
   { id: "portforward", label: tr("端口转发"), icon: ArrowUpRight },
   { id: "ddns", label: tr("对外暴露与通知"), icon: Lock },
-  { id: "vpn", label: "VPN / Tailscale", icon: KeyRound },
   { id: "sqm", label: tr("SQM 流量整形"), icon: Activity },
   { id: "crontab", label: tr("定时任务"), icon: Clock },
   { id: "system", label: tr("系统与固件"), icon: Server },
 ];
 
 export const MOBILE_SETTING_GROUPS: Array<{ label: string; ids: SettingKey[] }> = [
-  { label: tr("网络与接入"), ids: ["wan", "lan", "dns", "vpn"] },
+  { label: tr("网络与接入"), ids: ["wan", "lan", "dns"] },
   { label: tr("安全与转发"), ids: ["firewall", "portforward", "ddns", "sqm"] },
   { label: tr("运维与系统"), ids: ["crontab", "system"] },
 ];

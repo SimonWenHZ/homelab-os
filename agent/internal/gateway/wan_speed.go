@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,9 +35,11 @@ type WANEvent struct {
 	Result *model.SpeedTestResult `json:"result,omitempty"`
 }
 
-// RunWANWorker runs the speedtest-go engine in a cancellable child process.
-// Its JSON-only CLI output has no samples; interface counters include other users.
-// siteJSON is the SpeedTestConfig handed over by RunWAN; the worker never reads site.json.
+// RunWANWorker runs the speed test in a cancellable child process. Downstream is
+// measured against a public mirror image and upstream against the configured
+// speedtest.net node. Its JSON-only CLI output has no samples; interface counters
+// include other users. siteJSON is the SpeedTestConfig handed over by RunWAN; the
+// worker never reads site.json.
 func RunWANWorker(siteJSON string) error {
 	var site config.SpeedTestConfig
 	if siteJSON != "" {
@@ -47,19 +51,19 @@ func RunWANWorker(siteJSON string) error {
 	watchdog := time.AfterFunc(65*time.Second, func() { os.Exit(1) })
 	defer watchdog.Stop()
 	output := json.NewEncoder(os.Stdout)
-	// Shared by both attempts: a failed first server has used data too.
+	// Shared across phases: a failed server or mirror has used data too.
 	meter := &TrafficMeter{}
-	if site.ServerID == "" {
-		return testWANServer(output, site, meter, true)
-	}
-	if err := testWANServer(output, site, meter, false); err == nil {
-		return nil
-	}
-	// An entry can still be in the directory while its test server is down.
-	if err := output.Encode(WANEvent{Phase: "retry", Message: "主节点响应超时，正在优选自动测速节点..."}); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
+	defer cancel()
+	server, isp, err := selectWANUplinkServer(ctx, site, meter, output)
+	if err != nil {
 		return err
 	}
-	return testWANServer(output, site, meter, true)
+	down, err := MeasureWANDownload(ctx, site, meter, output)
+	if err != nil {
+		return err
+	}
+	return MeasureWAN(server, isp, meter, output, down)
 }
 
 func NewWANClient(connections int, meter *TrafficMeter) *speedtest.Speedtest {
@@ -116,6 +120,11 @@ func SelectFallbackWANServers(servers speedtest.Servers, site config.SpeedTestCo
 		if s == nil || (s.ID == site.ServerID && site.ServerID != "") {
 			continue
 		}
+		// A node can sit in the directory while being broken from this line, so
+		// site.json can name the ones an automatic pick must never land on.
+		if slices.Contains(site.ExcludeServerIDs, s.ID) {
+			continue
+		}
 		tiers[4] = append(tiers[4], s)
 		if isCampusSpeedServer(s) {
 			continue
@@ -143,42 +152,89 @@ func SelectFallbackWANServers(servers speedtest.Servers, site config.SpeedTestCo
 	return nil
 }
 
-func testWANServer(output *json.Encoder, site config.SpeedTestConfig, meter *TrafficMeter, auto bool) error {
+// ErrNoDomesticServer means no Chinese node was left for the automatic pick.
+var ErrNoDomesticServer = errors.New("no domestic speedtest server available")
+
+// domesticServers keeps only nodes inside the user's own country. An overseas
+// node is reached through the proxy, so it would measure a foreign link instead
+// of the line under test.
+func domesticServers(servers speedtest.Servers) speedtest.Servers {
+	domestic := make(speedtest.Servers, 0, len(servers))
+	for _, s := range servers {
+		if s != nil && s.Country == "China" {
+			domestic = append(domestic, s)
+		}
+	}
+	return domestic
+}
+
+// selectWANUplinkServer pins the upload half to the configured speedtest.net node
+// and falls back to an automatic pick that skips nodes known to be broken.
+func selectWANUplinkServer(ctx context.Context, site config.SpeedTestConfig, meter *TrafficMeter, output *json.Encoder) (*speedtest.Server, string, error) {
+	if site.ServerID != "" {
+		server, isp, err := pickWANServer(ctx, site, meter, output, false)
+		if err == nil {
+			return server, isp, nil
+		}
+		// An entry can still be in the directory while its test server is down.
+		if encErr := output.Encode(WANEvent{Phase: "retry", Message: "主节点不可用，正在优选国内测速节点..."}); encErr != nil {
+			return nil, "", encErr
+		}
+	}
+	return pickWANServer(ctx, site, meter, output, true)
+}
+
+func pickWANServer(parent context.Context, site config.SpeedTestConfig, meter *TrafficMeter, output *json.Encoder, auto bool) (*speedtest.Server, string, error) {
 	client := NewWANClient(0, meter)
-	userCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	userCtx, cancel := context.WithTimeout(parent, 3*time.Second)
 	user, _ := client.FetchUserInfoContext(userCtx)
 	cancel()
 	isp := ""
 	if user != nil {
 		isp = user.Isp
 	}
-	timeout := 8 * time.Second
+	timeout := 12 * time.Second
 	if auto {
 		timeout = 14 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	var server *speedtest.Server
+	servers, err := client.FetchServerListContext(ctx)
+	if err != nil {
+		return nil, "", err
+	}
 	if auto {
-		servers, err := client.FetchServerListContext(ctx)
-		if err != nil {
-			return err
+		candidates := SelectFallbackWANServers(domesticServers(servers), site, isp)
+		if len(candidates) == 0 {
+			return nil, "", ErrNoDomesticServer
 		}
-		candidates := SelectFallbackWANServers(servers, site, isp)
 		targets, err := candidates.FindServer(nil)
 		if err != nil {
-			return err
+			return nil, "", err
 		}
 		server = targets[0]
 	} else {
-		var err error
-		server, err = client.FetchServerByIDContext(ctx, site.ServerID)
-		if err != nil {
-			return err
+		// The by-ID endpoint returns entries without a host attribute, so the
+		// pinned node is looked up in the same list the automatic pick uses.
+		id, convErr := strconv.Atoi(strings.TrimSpace(site.ServerID))
+		if convErr != nil {
+			return nil, "", convErr
 		}
+		targets, err := servers.FindServer([]int{id})
+		if err != nil || len(targets) == 0 {
+			return nil, "", speedtest.ErrServerNotFound
+		}
+		server = targets[0]
 	}
+	// The HTTP latency probe is advisory: some nodes serve the upload endpoint
+	// while timing out on latency.txt, so a failed probe must not disqualify
+	// them. The TCP handshake still yields an honest round-trip figure.
 	if err := server.PingTestContext(ctx, nil); err != nil {
-		return err
+		if rtt, dialErr := dialLatency(server.Host); dialErr == nil {
+			server.Latency = rtt
+			server.Jitter = 0
+		}
 	}
 	label := strings.TrimSpace(server.Name)
 	if server.Sponsor != "" {
@@ -189,7 +245,26 @@ func testWANServer(output *json.Encoder, site config.SpeedTestConfig, meter *Tra
 		Message:     "已连接 " + label + "，准备开始下载测速...",
 		SpeedSample: model.SpeedSample{Ms: server.Latency.Milliseconds()},
 	})
-	return MeasureWAN(server, isp, meter, output)
+	return server, isp, nil
+}
+
+// dialLatency returns the TCP handshake round-trip to host:port, used when the
+// HTTP latency probe of a speedtest node is unavailable.
+func dialLatency(host string) (time.Duration, error) {
+	if strings.TrimSpace(host) == "" {
+		return 0, errors.New("empty speedtest host")
+	}
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", host, 2*time.Second)
+	if err != nil {
+		return 0, err
+	}
+	_ = conn.Close()
+	rtt := time.Since(start)
+	if rtt < time.Millisecond {
+		rtt = time.Millisecond
+	}
+	return rtt, nil
 }
 
 type byteMark struct {
@@ -258,28 +333,18 @@ func WANSpeedSampler(start time.Time, window, warmup time.Duration, emit func(mo
 	}
 }
 
-func MeasureWAN(server *speedtest.Server, isp string, meter *TrafficMeter, output *json.Encoder) error {
+// MeasureWAN runs the upload half against the selected speedtest.net node and
+// reports it together with the downstream figure measured on a public mirror.
+func MeasureWAN(server *speedtest.Server, isp string, meter *TrafficMeter, output *json.Encoder, down WANDownloadResult) error {
 	client := server.Context
-	measure := func(phase string, window, warmup time.Duration, total func() int64, register func(func(speedtest.ByteRate)), run func() error) error {
-		record := WANSpeedSampler(time.Now(), window, warmup, func(point model.SpeedSample) {
-			_ = output.Encode(WANEvent{Phase: phase, SpeedSample: point})
-		})
-		register(func(_ speedtest.ByteRate) { record(time.Now(), total(), false) })
-		if err := run(); err != nil {
-			return err
-		}
-		record(time.Now(), total(), true)
-		return nil
-	}
-	if err := measure("down", 400*time.Millisecond, 0, client.GetTotalDownload, client.SetCallbackDownload, server.DownloadTest); err != nil {
+	record := WANSpeedSampler(time.Now(), 1600*time.Millisecond, 180*time.Millisecond, func(point model.SpeedSample) {
+		_ = output.Encode(WANEvent{Phase: "up", SpeedSample: point})
+	})
+	client.SetCallbackUpload(func(_ speedtest.ByteRate) { record(time.Now(), client.GetTotalUpload(), false) })
+	if err := server.UploadTest(); err != nil {
 		return err
 	}
-	if server.DLSpeed <= 0 {
-		return errors.New("download test failed")
-	}
-	if err := measure("up", 1600*time.Millisecond, 180*time.Millisecond, client.GetTotalUpload, client.SetCallbackUpload, server.UploadTest); err != nil {
-		return err
-	}
+	record(time.Now(), client.GetTotalUpload(), true)
 	if server.ULSpeed <= 0 {
 		return errors.New("upload test failed")
 	}
@@ -288,10 +353,11 @@ func MeasureWAN(server *speedtest.Server, isp string, meter *TrafficMeter, outpu
 		name += " / " + server.Sponsor
 	}
 	return output.Encode(WANEvent{Phase: "done", Result: &model.SpeedTestResult{
-		HasResult: true, Server: name, ISP: isp,
-		DownMbps: sysx.Round1(float64(server.DLSpeed) * 8 / 1e6), UpMbps: sysx.Round1(float64(server.ULSpeed) * 8 / 1e6),
+		HasResult: true, Server: down.Label() + " · " + name, ISP: isp,
+		DownMbps: sysx.Round1(down.Mbps), UpMbps: sysx.Round1(float64(server.ULSpeed) * 8 / 1e6),
 		LatencyMs: sysx.Round1(float64(server.Latency) / 1e6), JitterMs: sysx.Round1(float64(server.Jitter) / 1e6),
 		DownBytes: meter.Received(), UpBytes: meter.Sent(),
+		DownLowerBound: true, DownSource: down.Source,
 		Timestamp: time.Now().In(cstZone).Format("15:04:05"),
 	}})
 }

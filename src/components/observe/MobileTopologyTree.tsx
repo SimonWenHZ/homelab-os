@@ -443,7 +443,7 @@ export function MobileTopologyTree({
                 {snap.router.ispDisplay || snap.router.ispName || tr("WAN 互联网")}
               </div>
               <div className="u5-mono truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-                {snap.router.wanIp || (snap.wanOnline ? tr("WAN1 在线") : tr("WAN 未连接"))}
+                {snap.router.wanIp || (snap.wanOnline ? tr("WAN 在线") : tr("WAN 未连接"))}
               </div>
             </div>
           </div>

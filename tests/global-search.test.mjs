@@ -49,5 +49,6 @@ test("search history saved before sections had an address opens the right sectio
   ]);
   const { readSearchHistory } = await vite.ssrLoadModule("/src/components/GlobalSearch.tsx");
   globalThis.window = { localStorage: { getItem: () => saved } };
-  assert.deepEqual(readSearchHistory().map(x => x.target.tab), ["files", "vpn", "system", "lan", undefined]);
+  // "远程与 HTTPS" pointed at the removed VPN section, so it is dropped as stale.
+  assert.deepEqual(readSearchHistory().map(x => x.target.tab), ["files", "system", "lan", undefined]);
 });
