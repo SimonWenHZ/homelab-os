@@ -256,7 +256,7 @@ export function SpeedHistory({
     () => (historyFilter === "all" ? history : history.filter((h) => h.type === historyFilter)),
     [history, historyFilter],
   );
-  const visibleHistory = showAll ? filteredHistory : filteredHistory.slice(0, 12);
+  const visibleHistory = showAll ? filteredHistory : filteredHistory.slice(0, 10);
 
   const rows = visibleHistory.map((item) => {
     const armed = deleteState.armedId === item.id;

@@ -316,6 +316,7 @@ func NewAgent(cfg Config) *Agent {
 func (a *Agent) initRuntime(cfg Config) {
 	dbb := dbBridge{a}
 	dbb.initSQLiteStore(cfg.DataDir)
+	dbb.syncSpeedsOnBoot()
 	sqlitePrimary := a.sub.db != nil
 	a.sub.traffic = NewTrafficCollectorWithMode(cfg.DataDir, sqlitePrimary)
 	a.sub.audit = NewClientAuditStoreWithMode(cfg.DataDir, sqlitePrimary)

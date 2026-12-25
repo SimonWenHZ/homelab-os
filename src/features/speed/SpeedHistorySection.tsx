@@ -9,6 +9,9 @@ import { CapsuleSeg, OutlineSeg } from "../../components/v5/UniFiPrimitives";
 import { SpeedShareModal } from "../../components/v5/SpeedShareCard";
 import type { SpeedMode } from "./useSpeedTestRunner";
 
+// The backend keeps a ten-entry rolling window, so the list never folds.
+const speedHistoryWindow = 10;
+
 export interface SpeedHistoryRow {
   item: LiveSpeedHistoryItem;
   deleteControl: React.ReactNode;
@@ -197,7 +200,7 @@ export function SpeedHistorySection({
                   );
                 })
               )}
-              {filteredCount > 12 && (
+              {filteredCount > speedHistoryWindow && (
                 <button
                   type="button"
                   onClick={onToggleShowAll}
@@ -276,7 +279,7 @@ export function SpeedHistorySection({
                   )}
                 </tbody>
               </table>
-              {filteredCount > 12 && (
+              {filteredCount > speedHistoryWindow && (
                 <div className="mt-2 flex justify-center">
                   <button type="button" onClick={onToggleShowAll} className="text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-blue)] hover:underline">
                     {showAll ? tr("收起历史") : tr("查看全部 {0} 条", filteredCount)}

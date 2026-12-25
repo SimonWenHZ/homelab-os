@@ -210,7 +210,16 @@ func SyncSpeedHistoryJSON(h Host, rawList []byte) {
 	}
 	ctx, cancel := context.WithTimeout(h.baseCtx(), 5*time.Second)
 	defer cancel()
-	_ = h.DB.UpsertSpeedtestsBatch(ctx, rows)
+	if err := h.DB.UpsertSpeedtestsBatch(ctx, rows); err != nil {
+		return
+	}
+	keep := make([]string, 0, len(rows))
+	for _, r := range rows {
+		keep = append(keep, r.ID)
+	}
+	if err := h.DB.PruneSpeedtests(ctx, keep); err != nil {
+		log.Printf("sqlite prune speedtests: %v", err)
+	}
 }
 
 // SyncAlias mirrors a single MAC alias change (including clears) into SQLite.

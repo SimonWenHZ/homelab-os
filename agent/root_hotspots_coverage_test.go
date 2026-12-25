@@ -2870,7 +2870,7 @@ func TestHotspot_ObserveControlFloorplanRatesAndBudget(t *testing.T) {
 	}
 	_ = mihomoRSS()
 
-	// state.go helpers: loadClientModels, saveSpeedTest/loadSpeedTest, saveSpeedHistory >200 cap
+	// state.go helpers: loadClientModels, saveSpeedTest/loadSpeedTest, saveSpeedHistory rolling cap
 	_ = os.WriteFile(filepath.Join(a.life.cfg.DataDir, "client-models.json"), []byte(`{"02:00:00:00:00:70":"LabTop","invalid":"skip"}`), 0o644)
 	if mods := loadClientModels(a.life.cfg.DataDir); mods["02:00:00:00:00:70"] != "LabTop" {
 		t.Fatalf("loadClientModels: %+v", mods)
@@ -2880,7 +2880,7 @@ func TestHotspot_ObserveControlFloorplanRatesAndBudget(t *testing.T) {
 		t.Fatalf("loadSpeedTest: %+v", loaded)
 	}
 	many := make([]SpeedHistoryItem, 205)
-	if capped, err := saveSpeedHistory(a, many); err != nil || len(capped) != 200 {
+	if capped, err := saveSpeedHistory(a, many); err != nil || len(capped) != speedHistoryLimit {
 		t.Fatalf("saveSpeedHistory cap: len=%d err=%v", len(capped), err)
 	}
 

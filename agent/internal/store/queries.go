@@ -267,6 +267,27 @@ func (s *Store) UpsertSpeedtestsBatch(ctx context.Context, items []SpeedtestRow)
 	})
 }
 
+// PruneSpeedtests keeps the table mirroring the on-disk history: every row whose
+// id is not in keep is dropped, so the history window stays bounded there too.
+func (s *Store) PruneSpeedtests(ctx context.Context, keepIDs []string) error {
+	if s == nil || s.config == nil {
+		return nil
+	}
+	return s.config.withTx(ctx, func(tx *sql.Tx) error {
+		if len(keepIDs) == 0 {
+			_, err := tx.ExecContext(ctx, `DELETE FROM speedtests`)
+			return err
+		}
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(keepIDs)), ",")
+		args := make([]any, len(keepIDs))
+		for i, id := range keepIDs {
+			args[i] = id
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM speedtests WHERE id NOT IN (`+ph+`)`, args...)
+		return err
+	})
+}
+
 // ==================== 12. Settings & TTL KV (homelab-config.db) ====================
 
 func (s *Store) SetKV(ctx context.Context, key string, val any, ttl time.Duration) error {

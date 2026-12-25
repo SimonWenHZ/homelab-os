@@ -37,6 +37,13 @@ func (a *Agent) bh() bridge.Host {
 	}
 }
 func (b dbBridge) initSQLiteStore(d string)                  { b.a.sub.db = bridge.InitStore(d) }
+
+// syncSpeedsOnBoot mirrors the JSON speed history into SQLite on every start,
+// not only during the one-shot legacy migration, so the table converges to the
+// same short window the API serves.
+func (b dbBridge) syncSpeedsOnBoot() {
+	bridge.SyncSpeedsIfAny(func() ([]SpeedHistoryItem, error) { return loadSpeedHistoryStrict(b.a) }, b.syncSpeedHistoryToDB)
+}
 func (b dbBridge) closeSQLiteStore()                         { bridge.CloseStore(b.a.sub.db) }
 func (b dbBridge) hydrateFromSQLite(c cx)                    { bridge.Hydrate(c, b.a.bh()) }
 func (b dbBridge) migrateLegacyToSQLite(c cx)                { bridge.MigrateLegacy(c, b.a.bh()) }

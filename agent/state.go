@@ -51,9 +51,13 @@ func loadSpeedHistoryStrict(a *Agent) ([]SpeedHistoryItem, error) {
 	return list, nil
 }
 
+// The history answers "how has the line behaved lately", so it is a short
+// rolling window, not an archive.
+const speedHistoryLimit = 10
+
 func saveSpeedHistory(a *Agent, list []SpeedHistoryItem) ([]SpeedHistoryItem, error) {
-	if len(list) > 200 {
-		list = list[:200]
+	if len(list) > speedHistoryLimit {
+		list = list[:speedHistoryLimit]
 	}
 	b, err := json.Marshal(list)
 	if err != nil {
