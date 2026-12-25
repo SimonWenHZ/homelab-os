@@ -76,9 +76,13 @@ export function HardwareSpecsCard({
     active: s.state === "connected",
     detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
   });
-  const frontIoItems = [
+  // 前面板四个 USB 单独占第一行，其余接口与板载设备排在第二行。
+  type FrontIoBadge = { label: string; active: boolean; detail: string };
+  const frontIoUsbItems: FrontIoBadge[] = [
     ...(io?.usb3Slots ?? []).map(usbPortItem),
     ...(io?.usb2Slots ?? []).map(usbPortItem),
+  ];
+  const frontIoOtherItems: FrontIoBadge[] = [
     // Devices soldered to the board share the internal bus but no external connector.
     ...(io?.usbDevices ?? [])
       .filter((u) => u.onboard)
@@ -91,6 +95,21 @@ export function HardwareSpecsCard({
       detail: io?.consoleActive ? tr("会话活跃") : tr("待机"),
     },
   ];
+
+  const ioBadge = (item: FrontIoBadge) => (
+    <span
+      key={item.label}
+      className={`u5-mono inline-flex items-center gap-1.5 rounded-[var(--u5-r-xs)] border px-2 py-1 text-[length:var(--u5-fs-xs)] ${
+        item.active
+          ? "border-[var(--u5-blue)]/40 bg-[var(--u5-selected)] text-[var(--u5-blue)]"
+          : "border-[var(--u5-hairline)] bg-[var(--u5-subtle)]/55 text-[var(--u5-ink-3)]"
+      }`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${item.active ? "bg-[var(--u5-ok)]" : "bg-[var(--u5-border)]"}`} />
+      <span>{item.label}</span>
+      <span className="opacity-75">{item.detail}</span>
+    </span>
+  );
   // A bridge with a single member port has no "distribution": every client behind the
   // access points is learned on that one port, so label it as the LAN side instead.
   const portMacEntries = Object.entries(portMacCounts).sort(([a], [b]) => a.localeCompare(b));
@@ -237,21 +256,9 @@ export function HardwareSpecsCard({
               </span>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {frontIoItems.map((item) => (
-              <span
-                key={item.label}
-                className={`u5-mono inline-flex items-center gap-1.5 rounded-[var(--u5-r-xs)] border px-2 py-1 text-[length:var(--u5-fs-xs)] ${
-                  item.active
-                    ? "border-[var(--u5-blue)]/40 bg-[var(--u5-selected)] text-[var(--u5-blue)]"
-                    : "border-[var(--u5-hairline)] bg-[var(--u5-subtle)]/55 text-[var(--u5-ink-3)]"
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${item.active ? "bg-[var(--u5-ok)]" : "bg-[var(--u5-border)]"}`} />
-                <span>{item.label}</span>
-                <span className="opacity-75">{item.detail}</span>
-              </span>
-            ))}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap gap-1.5">{frontIoUsbItems.map(ioBadge)}</div>
+            <div className="flex flex-wrap gap-1.5">{frontIoOtherItems.map(ioBadge)}</div>
           </div>
         </div>
       </section>
