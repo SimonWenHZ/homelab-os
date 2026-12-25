@@ -50,7 +50,7 @@ func (tc *Collector) clientTimelineMinutes(ctx context.Context, windowStr, q str
 	} else if windowStr == "1h" {
 		dur = 1 * time.Hour
 	}
-	startUnix := now.Add(-dur).Truncate(time.Minute).Unix()
+	startUnix := tc.clampWindowStart(now.Add(-dur).Truncate(time.Minute).Unix(), now.Unix())
 	hasRange := fromUnix > 0 && toUnix > fromUnix
 
 	tc.Mu.RLock()
@@ -155,7 +155,7 @@ func (tc *Collector) clientTimelineHours(ctx context.Context, windowStr, q strin
 		days = 90
 	}
 	curHourUnix := now.Truncate(time.Hour).Unix()
-	startUnix := now.Add(-time.Duration(days) * 24 * time.Hour).Truncate(time.Hour).Unix()
+	startUnix := tc.clampWindowStart(now.Add(-time.Duration(days)*24*time.Hour).Truncate(time.Hour).Unix(), now.Unix())
 	hasRange := fromUnix > 0 && toUnix > fromUnix
 
 	hours, hotSince, _ := tc.snapshotHotHours(startUnix, curHourUnix, hasRange, fromUnix, toUnix)

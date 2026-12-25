@@ -153,7 +153,9 @@ func (tc *Collector) Query(ctx context.Context,
 	}
 	windowStr, dur, stepMin := resolveShortWindowSpec(windowStr)
 	now := time.Now().Truncate(time.Minute)
-	startUnix := now.Add(-dur).Unix()
+	// A pinned counting start clips the window: the panel then reports "since
+	// that moment" instead of a partial-looking 24h number.
+	startUnix := tc.clampWindowStart(now.Add(-dur).Unix(), now.Unix())
 
 	deviceRequested := clientFilter != "" || macFilter != ""
 	targetMAC, deviceIPSet, deviceMatchKeys := resolveShortDeviceFilter(clientFilter, macFilter, ipToMac, macToIPv4)

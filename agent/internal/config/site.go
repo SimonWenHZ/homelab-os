@@ -99,11 +99,15 @@ type SiteConfig struct {
 	EscapeInterface string `json:"escapeInterface,omitempty"`
 	// WANInterfaces names the interfaces whose counters are the line truth for
 	// 24h traffic. Empty means the PPPoE session plus any wan* device.
-	WANInterfaces []string                 `json:"wanInterfaces,omitempty"`
-	Containers    map[string]ContainerInfo `json:"containers,omitempty"`
-	Autopilot     AutopilotConfig          `json:"autopilot,omitempty"`
-	SpeedTest     SpeedTestConfig          `json:"speedTest,omitempty"`
-	ProxyView     ProxyViewConfig          `json:"proxyView,omitempty"`
+	WANInterfaces []string `json:"wanInterfaces,omitempty"`
+	// TrafficStatsSince (RFC3339) clips every traffic window to start at that
+	// moment, so counting can restart from scratch without deleting the retained
+	// history. Empty counts the whole window.
+	TrafficStatsSince string                   `json:"trafficStatsSince,omitempty"`
+	Containers        map[string]ContainerInfo `json:"containers,omitempty"`
+	Autopilot         AutopilotConfig          `json:"autopilot,omitempty"`
+	SpeedTest         SpeedTestConfig          `json:"speedTest,omitempty"`
+	ProxyView         ProxyViewConfig          `json:"proxyView,omitempty"`
 
 	// Fail-closed corruption markers populated when site.json exists on disk
 	// but fails to read or parse. Never serialized.

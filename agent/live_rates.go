@@ -170,7 +170,7 @@ type trafficTotals = model.TrafficTotals
 // Total tracks the line counters (pppoe-wan RX/TX) when they are recorded, so
 // the header matches what the ISP billed; Proxy stays mihomo's own total.
 func (tc *TrafficCollector) totals24h(now time.Time) *trafficTotals {
-	cutoff := now.Truncate(time.Minute).Add(-24 * time.Hour).Unix()
+	cutoff := tc.ClampWindowStart(now.Truncate(time.Minute).Add(-24*time.Hour).Unix(), now.Unix())
 	tc.mu.RLock()
 	defer tc.mu.RUnlock()
 	var totals trafficTotals

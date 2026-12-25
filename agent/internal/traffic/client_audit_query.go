@@ -377,7 +377,7 @@ func (tc *Collector) queryLongWindow(ctx context.Context,
 
 	now := time.Now()
 	curHourUnix := now.Truncate(time.Hour).Unix()
-	startUnix := now.Add(-time.Duration(days) * 24 * time.Hour).Truncate(time.Hour).Unix()
+	startUnix := tc.clampWindowStart(now.Add(-time.Duration(days)*24*time.Hour).Truncate(time.Hour).Unix(), now.Unix())
 
 	deviceRequested := clientFilter != "" || macFilter != ""
 	targetMAC, deviceMatchKeys := buildDeviceMatchKeys(clientFilter, macFilter, ipToMac, macToIPv4)
