@@ -36,6 +36,8 @@ export interface LiveDriveFileEntry {
 export interface LiveDriveFileListResponse {
   readOnly?: boolean;
   ok: boolean;
+  /** HTTP status of a failed list request, so callers can tell a bad volume from a network error. */
+  status?: number;
   root: string;
   rootLabel: string;
   mountPoint: string;
@@ -154,6 +156,9 @@ export async function fetchDriveFileList(
           return "";
         })
       ).trim();
+      // A missing volume is an operator-level mismatch, not a bug report: say so plainly
+      // instead of dropping the raw {"code":"bad_request"} body on the page.
+      const friendly = res.status === 400 || res.status === 503 ? tr("该存储卷不存在，请切换上方槽位") : "";
       return {
         ok: false,
         readOnly: true,
@@ -164,7 +169,8 @@ export async function fetchDriveFileList(
         entries: [],
         totalCount: 0,
         hiddenCount: 0,
-        error: msg || `HTTP ${res.status}`,
+        status: res.status,
+        error: friendly || msg || `HTTP ${res.status}`,
       };
     }
     const data = expectObject(await res.json(), tr("目录列表"));

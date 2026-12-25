@@ -26,8 +26,7 @@ export interface OverviewDesktopProps {
   total24hGb: number;
   proxySharePct: number;
   signalDots: SignalDot[];
-  nvmeDrive: NetworkSnapshot["storage"][number] | undefined;
-  sataDrive: NetworkSnapshot["storage"][number] | undefined;
+  storage: NetworkSnapshot["storage"];
   usLatency: number | undefined;
   measuredWifiCount: number;
   strongWifiCount: number;
@@ -69,8 +68,7 @@ export function OverviewDesktop({
   total24hGb,
   proxySharePct,
   signalDots,
-  nvmeDrive,
-  sataDrive,
+  storage,
   usLatency,
   measuredWifiCount,
   strongWifiCount,
@@ -107,8 +105,7 @@ export function OverviewDesktop({
         proxySharePct={proxySharePct}
         usLatency={usLatency}
         liveApps={liveApps}
-        nvmeDrive={nvmeDrive}
-        sataDrive={sataDrive}
+        storage={storage}
         onOpenHardware={onOpenHardware}
         onOpenRadio={onOpenRadio}
         onOpenClients={onOpenClients}

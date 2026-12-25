@@ -1601,11 +1601,10 @@ export const EN: Record<string, string> = {
   "仅预览前 256 KB": "Preview shows the first 256 KB only",
   // features/drive/DriveShared.tsx
   "未检测到可浏览的存储卷，请确认硬盘已挂载": "No browsable volume found. Check that the disk is mounted.",
+  "该存储卷不存在，请切换上方槽位": "This volume does not exist — pick another slot above.",
   "正在读取挂载卷列表…": "Loading mounted volumes…",
   "可用 {0}": "{0} free",
   // features/drive/DriveToolbar.tsx
-  "NVMe 应用盘": "NVMe app disk",
-  "SATA 数据盘": "SATA data disk",
   "已显示隐藏文件": "Hidden files shown",
   "跳转到上级路径": "Go to parent path",
   "上传": "Upload",

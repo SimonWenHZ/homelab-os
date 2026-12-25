@@ -10,6 +10,7 @@ import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../stor
 import "../n150.css";
 import { classifyWifiRssi, isWeakWifiRssi, wifiSignalColorVar } from "../../lib/signalTone";
 import { fmtGb, rateSpanLabel } from "./UniFiPrimitives";
+import { dataDrives } from "../../features/overview/overviewStorage";
 import { OverviewDesktop } from "../../features/overview/OverviewDesktop";
 import { OverviewMobile } from "../../features/overview/OverviewMobile";
 
@@ -218,8 +219,7 @@ export function OverviewV5(props: OverviewV5Props) {
     [onlineClients, clientVolume],
   );
 
-  const nvmeDrive = snap.storage.find((d) => d.interface.includes("NVMe")) ?? snap.storage[0];
-  const sataDrive = snap.storage.find((d) => d.interface.includes("SATA")) ?? snap.storage[1];
+  const storage = dataDrives(snap.storage ?? []);
   const usLatency = snap.usNodes[0]?.latencyMs;
   const measured = useMemo(
     () => bandClients.filter((c) => typeof c.signalDbm === "number" && c.signalDbm < 0),
@@ -235,7 +235,7 @@ export function OverviewV5(props: OverviewV5Props) {
 
   const shared = {
     ...props, snap, pings, activeTiles, upPorts, runningDocker, chartSeries, total24hGb, proxySharePct,
-    signalDots, nvmeDrive, sataDrive, usLatency, weakWifiCount: bandWeakCount, clientVolume, volumeText,
+    signalDots, storage, usLatency, weakWifiCount: bandWeakCount, clientVolume, volumeText,
   };
   if (compact) return <OverviewMobile {...shared} onlineCount={onlineClients.length} />;
   return (

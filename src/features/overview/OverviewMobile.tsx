@@ -36,8 +36,7 @@ export interface OverviewMobileProps {
   total24hGb: number;
   proxySharePct: number;
   signalDots: SignalDot[];
-  nvmeDrive: NetworkSnapshot["storage"][number] | undefined;
-  sataDrive: NetworkSnapshot["storage"][number] | undefined;
+  storage: NetworkSnapshot["storage"];
   usLatency: number | undefined;
   weakWifiCount: number;
   clientVolume: (c: ClientDevice) => number;
@@ -66,8 +65,7 @@ export function OverviewMobile({
   total24hGb,
   proxySharePct,
   signalDots,
-  nvmeDrive,
-  sataDrive,
+  storage,
   usLatency,
   weakWifiCount,
   clientVolume,
@@ -292,8 +290,10 @@ export function OverviewMobile({
           <span className="text-[var(--u5-ink)]">{tr("存储与运行时间")}</span>
           <span className="u5-mono inline-flex items-center gap-1.5 text-[length:var(--u5-fs-base)] text-[var(--u5-ink-2)]">
             <span>
-              {nvmeDrive?.tempC ? `${Math.round(nvmeDrive.tempC)}°C` : "—"}
-              {sataDrive?.state === "standby" ? tr(" 休眠") : ""}  {fmtUptimeZh(snap.router.uptimeSec)}
+              {storage.length > 0 && typeof storage[0].tempC === "number" && storage[0].tempC > 0
+                ? `${Math.round(storage[0].tempC)}°C`
+                : "—"}
+              {storage.some((d) => d.state === "standby") ? tr(" 休眠") : ""}  {fmtUptimeZh(snap.router.uptimeSec)}
             </span>
             <ChevronRight size={14} className="text-[var(--u5-ink-3)]" />
           </span>

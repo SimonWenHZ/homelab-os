@@ -75,7 +75,7 @@ function DriveMobileToolbar(p: DriveToolbarProps) {
             className="inline-flex min-w-0 items-center gap-1 truncate font-semibold text-[var(--u5-ink)] disabled:cursor-default"
           >
             <span className="truncate">
-              {p.breadcrumbs.at(-1)?.name ?? (p.activeRoot === "nvme" ? tr("NVMe 应用盘") : tr("SATA 数据盘"))}
+              {p.breadcrumbs.at(-1)?.name ?? p.activeRootObj?.label ?? p.activeRoot}
             </span>
             {p.breadcrumbs.length > 0 && (
               <ChevronDown

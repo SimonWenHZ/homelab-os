@@ -17,7 +17,7 @@ import {
 } from "../features/drive/DriveActionModals";
 
 export const DriveFileBrowser = memo(function DriveFileBrowser({
-  initialRoot = "nvme",
+  initialRoot = "",
   hideRootCards = false,
   onRootRestored,
 }: {

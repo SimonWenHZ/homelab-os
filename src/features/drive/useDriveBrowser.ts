@@ -49,6 +49,7 @@ function useDriveHistorySync(params: {
   anchorNameRef: MutableRefObject<string | null>;
   rowRefs: MutableRefObject<Record<string, HTMLElement | null>>;
   cancelPendingRenameRef: MutableRefObject<() => void>;
+  rootsRef: MutableRefObject<LiveDriveFileRoot[]>;
   setNav: Dispatch<SetStateAction<DriveNavState>>;
   setUi: Dispatch<SetStateAction<DriveUiState>>;
   setSel: Dispatch<SetStateAction<DriveSelectionState>>;
@@ -57,7 +58,7 @@ function useDriveHistorySync(params: {
 }) {
   const {
     activeRootRef, currentPathRef, reqSeqRef, listAbortRef, previewEntryRef, previewPushedRef,
-    anchorNameRef, rowRefs, cancelPendingRenameRef, setNav, setUi, setSel, setPreview, onRootRestored,
+    anchorNameRef, rowRefs, cancelPendingRenameRef, rootsRef, setNav, setUi, setSel, setPreview, onRootRestored,
   } = params;
 
   // The page keeps its own drive selector: tell it which drive the history entry is on.
@@ -88,7 +89,9 @@ function useDriveHistorySync(params: {
         previewPushedRef.current = false;
         setPreview(INITIAL_PREVIEW_STATE);
       }
-      const nextRoot = st.root || activeRootRef.current;
+      const known = rootsRef.current;
+      const wanted = st.root || activeRootRef.current;
+      const nextRoot = known.length > 0 && !known.some((r) => r.id === wanted) ? known[0].id : wanted;
       const nextPath = st.path || "/";
       if (nextRoot !== activeRootRef.current || nextPath !== currentPathRef.current) {
         reqSeqRef.current += 1;
@@ -119,6 +122,7 @@ function useDriveHistorySync(params: {
     anchorNameRef,
     rowRefs,
     cancelPendingRenameRef,
+    rootsRef,
     setNav,
     setUi,
     setSel,
@@ -565,6 +569,7 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
   const reqSeqRef = useRef(0);
   const actionIdRef = useRef(0);
   const listAbortRef = useRef<AbortController | null>(null);
+  const rootsRef = useRef<LiveDriveFileRoot[]>([]);
   const prevInitialRootRef = useRef(initialRoot);
   const activeRootRef = useRef(nav.activeRoot);
   activeRootRef.current = nav.activeRoot;
@@ -698,6 +703,7 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
     anchorNameRef,
     rowRefs,
     cancelPendingRenameRef,
+    rootsRef,
     setNav,
     setUi,
     setSel,
@@ -713,15 +719,41 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
     }
   }, [initialRoot, navigateTo]);
 
+  rootsRef.current = nav.roots;
+
   useEffect(() => {
     const ctl = new AbortController();
     fetchDriveFileRoots(ctl.signal).then((list) => {
-      if (!ctl.signal.aborted) setNav((n) => ({ ...n, roots: list, rootsLoaded: true }));
+      if (ctl.signal.aborted) return;
+      rootsRef.current = list;
+      setNav((n) => {
+        if (list.length === 0) {
+          // Nothing to browse at all: say it once instead of spinning forever.
+          return { ...n, roots: list, rootsLoaded: true, loading: false, error: tr("未检测到可浏览的存储卷，请确认硬盘已挂载") };
+        }
+        const usable = list.length > 0 && !list.some((r) => r.id === n.activeRoot);
+        if (!usable) return { ...n, roots: list, rootsLoaded: true };
+        // The remembered root belongs to some other machine (or was never there):
+        // fall back to a volume that actually exists instead of asking for it.
+        return {
+          ...n,
+          roots: list,
+          rootsLoaded: true,
+          activeRoot: list[0].id,
+          currentPath: "/",
+          entries: [],
+          hiddenCount: 0,
+          error: null,
+          readOnly: true,
+          loading: true,
+        };
+      });
     });
     return () => ctl.abort();
   }, []);
 
   const loadDir = useCallback(async (rootId: string, path: string, hidden: boolean, silent = false) => {
+    if (!rootId) return; // no volume known yet: stay on the loading state, do not ask
     listAbortRef.current?.abort();
     const ctl = new AbortController();
     listAbortRef.current = ctl;

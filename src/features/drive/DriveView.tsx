@@ -37,8 +37,8 @@ function DriveFilesRootSwitcher({
   onSelectFileRoot,
 }: {
   snap?: NetworkSnapshot;
-  fileRoot: "nvme" | "sata";
-  onSelectFileRoot: (root: "nvme" | "sata") => void;
+  fileRoot: string;
+  onSelectFileRoot: (root: string) => void;
 }) {
   const dataDrives = useDataDrives(snap);
   return (
@@ -57,9 +57,9 @@ function DriveUsageTelemetrySection({
   onOpenDriveFiles,
 }: {
   snap?: NetworkSnapshot;
-  usageRoot: "nvme" | "sata";
+  usageRoot: string;
   hdIdle: HdIdleSummary | null;
-  onSelectUsageRoot: (root: "nvme" | "sata") => void;
+  onSelectUsageRoot: (root: string) => void;
   onOpenDriveFiles: (d: StorageDrive) => void;
 }) {
   const dataDrives = useDataDrives(snap);
@@ -184,8 +184,8 @@ export interface DriveV5Props {
 
 export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
   const dataDrives = useDataDrives(snap);
-  const [usageRoot, setUsageRoot] = useState<"nvme" | "sata">("nvme");
-  const [fileRoot, setFileRoot] = useState<"nvme" | "sata">("nvme");
+  const [usageRoot, setUsageRoot] = useState("");
+  const [fileRoot, setFileRoot] = useState("");
   const [hdIdle, setHdIdle] = useState<HdIdleSummary | null>(null);
 
   useEffect(() => {
@@ -200,8 +200,18 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
     return () => ctrl.abort();
   }, []);
 
+  // Never assume which bay exists: a drive root must come from the machine itself,
+  // otherwise the browser asks for a volume this router does not have.
+  const driveRootKeys = useMemo(() => dataDrives.map(getDriveRootKey), [dataDrives]);
+  useEffect(() => {
+    if (driveRootKeys.length === 0) return;
+    const first = driveRootKeys[0];
+    setFileRoot((cur) => (driveRootKeys.includes(cur) ? cur : first));
+    setUsageRoot((cur) => (driveRootKeys.includes(cur) ? cur : first));
+  }, [driveRootKeys]);
+
   const syncFileRoot = useCallback((root: string) => {
-    if (root === "nvme" || root === "sata") setFileRoot(root);
+    if (root) setFileRoot(root);
   }, []);
 
   const openDriveFiles = useCallback((d: StorageDrive) => {
@@ -279,7 +289,7 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
               <section className="u5-m-card flex flex-col gap-3 p-4 md:!rounded-none md:!border-0 md:!bg-transparent md:p-0 md:!shadow-none">
                 <StorageDeepPanel
                   activeSection="usage"
-                  selectedRoot={usageRoot}
+                  selectedRoot={usageRoot === "nvme" || usageRoot === "sata" ? usageRoot : undefined}
                   onSelectRoot={setUsageRoot}
                   hideRootSwitcher
                   mountPoint={dataDrives.find((d) => getDriveRootKey(d) === usageRoot)?.mountPoint}

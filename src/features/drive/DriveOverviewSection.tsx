@@ -40,7 +40,8 @@ export function isSystemOverlayDrive(d: StorageDrive): boolean {
   return hay.includes("overlay") || hay.includes("系统") || d.mountPoint === "/" || d.mountPoint === "/overlay";
 }
 
-export function getDriveRootKey(d: StorageDrive): "nvme" | "sata" {
+/** Root id a drive is browsed by. Only these two keys exist in site.json driveRoots. */
+export function getDriveRootKey(d: StorageDrive): string {
   const isSata = d.interface.toLowerCase().includes("sata") || d.mountPoint.includes("sata");
   return isSata ? "sata" : "nvme";
 }
@@ -262,8 +263,8 @@ export function MobileDriveSelector({
   onDoubleOpen,
 }: {
   drives: StorageDrive[];
-  activeRoot: "nvme" | "sata";
-  onSelect: (root: "nvme" | "sata") => void;
+  activeRoot: string;
+  onSelect: (root: string) => void;
   onDoubleOpen?: (d: StorageDrive) => void;
 }) {
   return (
@@ -369,11 +370,11 @@ export function DesktopDriveBayGrid({
   onOpenDriveFiles,
 }: {
   drives: StorageDrive[];
-  usageRoot: "nvme" | "sata";
+  usageRoot: string;
   diskIoHistory: Record<string, { r: Array<number | undefined>; w: Array<number | undefined> }>;
   hdIdle: HdIdleSummary | null;
   smartHealth?: SmartHealthMap;
-  onSelectUsageRoot: (root: "nvme" | "sata") => void;
+  onSelectUsageRoot: (root: string) => void;
   onOpenDriveFiles: (d: StorageDrive) => void;
 }) {
   return (
@@ -502,8 +503,8 @@ export function DesktopDriveSlimSwitcher({
   onSelectFileRoot,
 }: {
   drives: StorageDrive[];
-  fileRoot: "nvme" | "sata";
-  onSelectFileRoot: (root: "nvme" | "sata") => void;
+  fileRoot: string;
+  onSelectFileRoot: (root: string) => void;
 }) {
   return (
     <div className="hidden grid-cols-2 gap-3 md:grid">
