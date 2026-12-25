@@ -35,6 +35,7 @@ export interface OtaStatus {
   latestVersion?: string;
   summary?: string;
   downloadUrl?: string;
+  checkedAt?: number;
   error?: string;
 }
 

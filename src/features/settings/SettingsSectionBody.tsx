@@ -266,16 +266,30 @@ export function SettingsSectionBody({
     if (checkingOta) return;
     setCheckingOta(true);
     onSysMsg(null);
+    // The router answers from its five-minute cache, so a check can finish
+    // before the spinner is even painted; hold the busy state briefly so the
+    // click always produces visible feedback.
+    const startedAt = Date.now();
     try {
       const res = await postJSON<OtaStatus>("/api/v1/system/ota", {});
       setOta(res);
       if (res.status === "error" && res.error) onSysMsg({ tone: "err", text: trServer(res.error) });
     } catch (e) {
-      onSysMsg({ tone: "err", text: errorText(e) });
+      setOta({ currentVersion: snap.router.osVersion, status: "error", error: errorText(e) });
     } finally {
+      const spent = Date.now() - startedAt;
+      if (spent < 600) await new Promise((resolve) => setTimeout(resolve, 600 - spent));
       setCheckingOta(false);
     }
   };
+
+  // A short, human clock for "last checked"; the router reports milliseconds.
+  const otaCheckedAt = ota?.checkedAt ? new Date(ota.checkedAt) : null;
+  const otaCheckedLabel = otaCheckedAt
+    ? `${String(otaCheckedAt.getHours()).padStart(2, "0")}:${String(otaCheckedAt.getMinutes()).padStart(2, "0")}`
+    : "";
+  // The router always fills error text for a failed check, so no local fallback.
+  const otaFailed = ota?.status === "error" && ota.error ? trServer(ota.error) : "";
 
   if (active === "firewall") {
     return <FirewallZoneSection snap={snap} onSelectSection={onSelectSection} />;
@@ -420,9 +434,32 @@ export function SettingsSectionBody({
             </div>
             <div className="u5-mono mt-0.5 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
               {fmtKernel(snap.router.kernelVersion)}
-              {ota?.status === "up_to_date" && tr("  已是最新固件")}
-              {ota?.status === "update_available" && ota.latestVersion && (
-                <span className="block [overflow-wrap:anywhere]">{tr("发现新版本 {0}", ota.latestVersion)}</span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--u5-fs-sm)]">
+              {ota?.status === "update_available" && ota.latestVersion ? (
+                <>
+                  <span className="font-medium text-[var(--u5-warn)]">
+                    {tr("发现新版本 {0}", ota.latestVersion)}
+                  </span>
+                  <a
+                    href="/cgi-bin/luci/admin/system/ota/index"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-0.5 text-[var(--u5-ink)] underline decoration-[var(--u5-hairline)] underline-offset-2"
+                  >
+                    {tr("前往固件升级页")}
+                    <ArrowUpRight size={12} />
+                  </a>
+                </>
+              ) : ota?.status === "up_to_date" ? (
+                <span className="text-[var(--u5-ink-2)]">{tr("已是最新固件")}</span>
+              ) : ota?.status === "error" ? (
+                <span className="text-[var(--u5-bad)]">{otaFailed}</span>
+              ) : (
+                <span className="text-[var(--u5-ink-3)]">{tr("尚未检查固件更新")}</span>
+              )}
+              {otaCheckedLabel && (
+                <span className="text-[var(--u5-ink-3)]">{tr("上次检查 {0}", otaCheckedLabel)}</span>
               )}
             </div>
             <div className="mt-1 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">

@@ -251,8 +251,13 @@ func parseOTACheckResult(currentVersion string, stdout []byte, exitCode int, run
 	if m := otaH3Re.FindStringSubmatch(text); len(m) == 2 {
 		res.LatestVersion = strings.TrimSpace(otaTagRe.ReplaceAllString(m[1], ""))
 	}
-	if u := otaURLRe.FindString(text); u != "" {
-		res.DownloadURL = u
+	// The vendor page interleaves documentation links with the image name, so
+	// only keep a URL that actually points at firmware.
+	for _, u := range otaURLRe.FindAllString(text, -1) {
+		if otaImageRe.MatchString(u) {
+			res.DownloadURL = u
+			break
+		}
 	}
 	plain := strings.TrimSpace(otaTagRe.ReplaceAllString(text, " "))
 	plain = strings.Join(strings.Fields(plain), " ")
@@ -318,7 +323,10 @@ func (h gatewayDiagRoutes) handleOTAPost(w http.ResponseWriter, r *http.Request)
 		ops.otaMu.Unlock()
 	}()
 
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	// The vendor tool caches in /var/run/ota and fails outright when the
+	// directory is missing, which is the case until something else creates it.
+	_ = os.MkdirAll(otaRuntimeDir, 0o755)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	var res otaCheckResult
 	if _, err := os.Stat(otaBinaryPath); err == nil {

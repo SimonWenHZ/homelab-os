@@ -38,7 +38,8 @@ var (
 	sysfsCPUBase       = "/sys/devices/system/cpu"
 	crontabFilePath    = "/etc/crontabs/root"
 	openwrtRelPath     = "/etc/openwrt_release"
-	otaBinaryPath      = "/bin/ota" // vendor update tool, absent on stock OpenWrt
+	otaBinaryPath      = "/bin/ota"     // vendor update tool, absent on stock OpenWrt
+	otaRuntimeDir      = "/var/run/ota" // scratch directory the vendor tool expects
 	openwrtVersionsURL = "https://downloads.openwrt.org/.versions.json"
 	firewallConfigPath = "/etc/config/firewall"
 )
@@ -56,6 +57,7 @@ var (
 	otaH3Re      = regexp.MustCompile(`(?is)<h3[^>]*>(.*?)</h3>`)
 	otaTagRe     = regexp.MustCompile(`(?s)<[^>]*>`)
 	otaURLRe     = regexp.MustCompile(`https?://[^\s"'<>]+`)
+	otaImageRe   = regexp.MustCompile(`\.(img\.gz|bin|trx|itb|img)$`)
 	cronFieldRe  = regexp.MustCompile(`^(\*|[0-9]+(-[0-9]+)?)(/[1-9][0-9]*)?(,(\*|[0-9]+(-[0-9]+)?)(/[1-9][0-9]*)?)*$`)
 	cpuDirNumRe  = regexp.MustCompile(`^cpu([0-9]+)$`)
 	disabledPref = "# [hl-disabled] "
