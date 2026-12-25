@@ -42,6 +42,13 @@ func TestMutationContract(t *testing.T) {
 		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "https://console.example/speed", 403},
 		{"GET", "console.example", "", "cross-site", "/api/v1/speedtest/stream", "http://console.example/speed", 403},
 		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "http://console.example:4180/speed", 403},
+		// The speed page is a deep-link tab (/speed?mode=proxy), so the browser
+		// copies a query into Referer; that must still count as this host.
+		{"GET", "console.example", "", "", "/api/v1/speedtest/stream", "http://console.example/speed?mode=proxy", 204},
+		{"GET", "console.example", "", "", "/api/v1/proxy-speedtest/stream", "http://console.example/speed?mode=proxy", 204},
+		{"GET", "console.example", "", "", "/api/v1/proxy-speedtest/stream", "http://evil.example/speed?mode=proxy", 403},
+		// An Origin never carries a path or query, so it stays strict.
+		{"POST", "console.example", "http://console.example/speed", "", "/api/v1/service", "", 403},
 		{"GET", "console.example", "", "", "/api/v1/health", "", 204},
 	} {
 		rr := httptest.NewRecorder()

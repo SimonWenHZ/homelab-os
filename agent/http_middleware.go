@@ -76,16 +76,18 @@ func isSameSiteReferer(rawReferer string, r *http.Request) bool {
 }
 
 // matchRequestHost compares a browser-supplied origin or referer URL with the
-// request host. Origins must be a bare scheme://host; referers may carry a path.
+// request host. Origins must be a bare scheme://host; referers may carry a path
+// and query, because the console's own tab URLs do (e.g. /speed?mode=proxy) and
+// the browser copies the whole thing into Referer.
 func matchRequestHost(raw string, r *http.Request, allowPath bool) bool {
 	if raw == "" {
 		return false
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+	if err != nil || u.User != nil || u.Fragment != "" || u.ForceQuery {
 		return false
 	}
-	if !allowPath && u.Path != "" {
+	if !allowPath && (u.Path != "" || u.RawQuery != "") {
 		return false
 	}
 	expectedProto := "http"
