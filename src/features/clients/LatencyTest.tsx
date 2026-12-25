@@ -131,7 +131,7 @@ function LatencyDialog({ client, snap, onClose }: { client: ClientDevice; snap: 
           </HopNode>
           <Hop label={wan > 0 ? fmtHop(wan) : "—"} />
           <HopNode label={routerShortName(snap)}>
-            <HardwareGlyph kind="gateway" ports={snap.ports} size="sm" />
+            <HardwareGlyph kind="gateway" ports={snap.ports} chassis={snap.router.chassis} size="sm" />
           </HopNode>
           <Hop label={deviceHop} dashed={client.band !== "wired"} />
           <HopNode label={client.alias || client.name}>

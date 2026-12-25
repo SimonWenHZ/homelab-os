@@ -369,7 +369,7 @@ export function HomeFloorplan({
           )}
           <div className="grid gap-4 lg:grid-cols-12">
             <FloorplanSvgCanvas
-              layout={layout} metrics={metrics} ports={snap.ports} apNodes={snap.apNodes} primaryApId={primaryApId}
+              layout={layout} metrics={metrics} ports={snap.ports} chassis={snap.router.chassis} apNodes={snap.apNodes} primaryApId={primaryApId}
               pins={resolvedPins} heatBand={ui.heatBand} viewMode={ui.viewMode} field5g={field5g} field24g={field24g}
               presenceByRoom={presenceByRoom} activeSurveys={activeSurveys} capturingAt={surveyUi.capturingAt} savedNotice={ui.savedNotice}
               footer={ui.viewMode === "browse" ? <FloorplanLegend /> : undefined}

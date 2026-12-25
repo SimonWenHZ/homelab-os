@@ -470,7 +470,7 @@ export function MobileTopologyTree({
         {/* Gateway Node */}
         <div className="u5-m-card flex min-h-[72px] items-center gap-3 px-3.5 py-3">
           <div className="shrink-0">
-            <HardwareGlyph kind="gateway" ports={snap.ports} size="md" />
+            <HardwareGlyph kind="gateway" ports={snap.ports} chassis={snap.router.chassis} size="md" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">

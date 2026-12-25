@@ -102,7 +102,7 @@ export function ClientPathStrip({ client, snap, compact }: ClientPathStripProps)
         ]
       : []),
     {
-      icon: (size) => <HardwareGlyph kind="gateway" ports={snap.ports} size={size} />,
+      icon: (size) => <HardwareGlyph kind="gateway" ports={snap.ports} chassis={snap.router.chassis} size={size} />,
       title: tr("主路由"),
       sub: [gwHost],
       linkNext: wanPing,

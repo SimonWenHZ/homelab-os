@@ -1,6 +1,6 @@
 import { tr } from "../../../i18n/index.ts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import type { ApRadioNode, EthernetPort } from "../../../types/network";
+import type { ApRadioNode, ChassisSpec, EthernetPort } from "../../../types/network";
 import type { FloorplanPresenceSensor, FloorplanSurveyRecord } from "../../../engine/liveAdapter";
 import {
   computeDownlinkOffsetDb,
@@ -223,6 +223,7 @@ export function FloorplanSvgCanvas({
   layout,
   metrics,
   ports,
+  chassis,
   apNodes,
   primaryApId,
   pins,
@@ -243,6 +244,7 @@ export function FloorplanSvgCanvas({
   layout: FloorplanLayoutConfig;
   metrics: FloorplanStageMetrics;
   ports: EthernetPort[];
+  chassis?: ChassisSpec;
   apNodes: ApRadioNode[];
   primaryApId?: string;
   pins: ApCoordsMap;
@@ -450,7 +452,7 @@ export function FloorplanSvgCanvas({
                 className="pointer-events-none absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
               >
                 <div className="drop-shadow-[0_3px_6px_rgba(15,23,42,0.32)]">
-                  <HardwareGlyph kind="gateway" size="sm" ports={ports} />
+                  <HardwareGlyph kind="gateway" size="sm" ports={ports} chassis={chassis} />
                 </div>
                 <span
                   className={`absolute ${gwAlignCls} ${gwPosCls} inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--u5-hairline)] bg-[var(--u5-surface)]/95 px-1.5 py-0.5 text-[length:var(--u5-fs-xs)] font-semibold text-[var(--u5-ink)] shadow-xs`}
