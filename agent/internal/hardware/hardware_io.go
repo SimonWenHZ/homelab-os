@@ -1,6 +1,7 @@
 package hardware
 
 import (
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -26,6 +27,62 @@ type IOCollector struct {
 	disks   map[string]diskSample
 	devices map[string]model.USBDevice
 	slots   map[string]string
+}
+
+// usbID returns the "vid:pid" of the USB device a block device belongs to, or ""
+// when the device is not on the USB bus.
+func (c *IOCollector) usbID(name string) string {
+	link, err := os.Readlink(c.root + "/block/" + name)
+	if err != nil {
+		return ""
+	}
+	dir := filepath.Clean(filepath.Join(c.root, "block", link))
+	for strings.HasPrefix(dir, c.root) && dir != c.root {
+		if vid := ReadAttr(dir + "/idVendor"); vid != "" {
+			return strings.ToLower(vid) + ":" + strings.ToLower(ReadAttr(dir+"/idProduct"))
+		}
+		dir = filepath.Dir(dir)
+	}
+	return ""
+}
+
+// tfCard reports the built-in card reader. An empty slot keeps the reader on the
+// USB bus but carries no media, so only a removable block device with a non-zero
+// size — and, when site.json names the reader, the reader's own USB id — counts
+// as an inserted card.
+func (c *IOCollector) tfCard(site *config.SiteConfig) *model.TFCardTelemetry {
+	out := &model.TFCardTelemetry{}
+	entries, err := os.ReadDir(c.root + "/block")
+	if err != nil {
+		return out
+	}
+	want := ""
+	if site != nil {
+		for _, o := range site.IOLayout.Onboard {
+			if strings.Contains(strings.ToUpper(o.Label), "TF") && o.VendorID != "" {
+				want = strings.ToLower(o.VendorID) + ":" + strings.ToLower(o.ProductID)
+				break
+			}
+		}
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if ReadAttr(c.root+"/block/"+name+"/removable") != "1" {
+			continue
+		}
+		if want != "" && c.usbID(name) != want {
+			continue
+		}
+		sectors, ok := ReadSysfsInt(c.root + "/block/" + name + "/size")
+		if !ok || sectors <= 0 {
+			continue
+		}
+		out.Inserted = true
+		out.Block = name
+		out.SizeGB = math.Round(float64(sectors)*512/1e9*10) / 10
+		return out
+	}
+	return out
 }
 
 func (c *IOCollector) diskRates(name, key string, now time.Time, next map[string]diskSample) (*float64, *float64) {
@@ -290,6 +347,7 @@ func (c *IOCollector) Sample(site *config.SiteConfig, now time.Time) *model.Hard
 	}
 	next := make(map[string]diskSample)
 	c.usb(out, now, next, site)
+	out.TFCard = c.tfCard(site)
 	// These are the gateway's internal disks. Never count USB as SATA if
 	// Linux assigns sda to a removable disk after a reboot.
 	var total float64

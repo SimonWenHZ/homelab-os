@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/index.ts";
-import type { FanTelemetry, NetworkSnapshot, StorageDrive } from "../../types/network";
+import type { FanTelemetry, HardwareUSBDevice, NetworkSnapshot, StorageDrive } from "../../types/network";
 import { netArrayText } from "../../engine/routerIdentity.ts";
 import { fmtGb, fmtUptimeZh } from "../../components/v5/UniFiPrimitives";
 
@@ -82,18 +82,26 @@ export function HardwareSpecsCard({
     ...(io?.usb3Slots ?? []).map(usbPortItem),
     ...(io?.usb2Slots ?? []).map(usbPortItem),
   ];
+  // The card reader and the Bluetooth radio are soldered to the board, but neither
+  // is "in use" just because it shows up on the internal bus: the reader is idle
+  // without media and the radio is off, so both report their real state.
+  const onboardBadge = (u: HardwareUSBDevice): FrontIoBadge => {
+    const label = u.label || u.name || tr("板载设备");
+    const isTF = /tf|transflash|sd/i.test(label) || u.vendorId?.toLowerCase() === "0bda";
+    if (isTF) {
+      const card = io?.tfCard;
+      return card?.inserted
+        ? { label, active: true, detail: tr("已插卡 {0}G", Math.round(card.sizeGb ?? 0)) }
+        : { label, active: false, detail: tr("未插卡") };
+    }
+    if (/蓝牙|bluetooth/i.test(label)) return { label, active: false, detail: tr("未启用") };
+    return { label, active: true, detail: tr("板载") };
+  };
   const frontIoOtherItems: FrontIoBadge[] = [
     // Devices soldered to the board share the internal bus but no external connector.
-    ...(io?.usbDevices ?? [])
-      .filter((u) => u.onboard)
-      .map((u) => ({ label: u.label || u.name || tr("板载设备"), active: true, detail: tr("板载") })),
+    ...(io?.usbDevices ?? []).filter((u) => u.onboard).map(onboardBadge),
     { label: "HDMI", active: io?.hdmi === "connected", detail: io?.hdmi === "connected" ? tr("已连接") : tr("未接显示器") },
     { label: "DisplayPort", active: io?.dp === "connected", detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器") },
-    {
-      label: `Console (${io?.console || "ttyS0"})`,
-      active: Boolean(io?.consoleActive),
-      detail: io?.consoleActive ? tr("会话活跃") : tr("待机"),
-    },
   ];
 
   const ioBadge = (item: FrontIoBadge) => (

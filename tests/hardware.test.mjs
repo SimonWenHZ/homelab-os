@@ -296,8 +296,8 @@ test("Hardware views use reported measurements, including a stopped fan, and cle
     assert.match(css, /[.]bk-port-live\s*\{[^}]*display: inline-flex/);
     assert.match(rail, /data-speed="2500" data-link="up"/);
     assert.match(css, /data-speed="2500"/);
-    assert.match(css, /[.]bk-front\s*\{\s*grid-template-columns: repeat\(12,/);
-    assert.match(css, /[.]bk-front\s*\{\s*grid-template-columns: repeat\(6,/);
+    assert.match(css, /[.]bk-front\s*\{\s*display: flex;/);
+    assert.match(css, /[.]bk-front-row\s*\{\s*display: grid;\s*grid-template-columns: repeat\(4,/);
     assert.doesNotMatch(css, /data-stack|grid-auto-flow: column/);
     const panel = renderToStaticMarkup(createElement(N150Chassis, { view: "front", ports: [], io: hardwareIo, online: true, artPrefix:"front" }));
     const bar = renderToStaticMarkup(createElement(FrontPorts,{ active:"HDMI", io:hardwareIo, artPrefix:"front" }));

@@ -28,9 +28,9 @@ type FanTelemetry struct {
 }
 
 type USBDevice struct {
-	Bus         int      `json:"bus"`
-	DevPath     string   `json:"devPath"`
-	PortLabel   string   `json:"portLabel,omitempty"`
+	Bus       int    `json:"bus"`
+	DevPath   string `json:"devPath"`
+	PortLabel string `json:"portLabel,omitempty"`
 	// Onboard marks a device soldered to the board (card reader, Bluetooth): it is
 	// listed under Label instead of occupying an external port.
 	Onboard     bool     `json:"onboard,omitempty"`
@@ -51,6 +51,14 @@ type USBSlot struct {
 	State     string `json:"state"`
 }
 
+// TFCardTelemetry is the built-in card reader: Inserted is false while the slot is
+// empty, so the panel can say "no card" instead of assuming the reader is in use.
+type TFCardTelemetry struct {
+	Inserted bool    `json:"inserted"`
+	SizeGB   float64 `json:"sizeGb,omitempty"`
+	Block    string  `json:"block,omitempty"`
+}
+
 type HardwareIOTelemetry struct {
 	USB2Slots     []USBSlot         `json:"usb2Slots"`
 	USB3Slots     []USBSlot         `json:"usb3Slots"`
@@ -59,6 +67,7 @@ type HardwareIOTelemetry struct {
 	DP            string            `json:"dp"`
 	Console       string            `json:"console"`
 	ConsoleActive *bool             `json:"consoleActive,omitempty"`
+	TFCard        *TFCardTelemetry  `json:"tfCard,omitempty"`
 	DiskActiveMBs *float64          `json:"diskActiveMBs,omitempty"`
 	LANPorts      map[string]string `json:"lanPorts,omitempty"`
 }
@@ -158,17 +167,17 @@ type SystemTelemetry struct {
 // ChassisSpec is the enclosure geometry and panel layout handed to the drawing.
 // Every length is millimetres measured on the real case.
 type ChassisSpec struct {
-	Model    string         `json:"model,omitempty"`
-	Plate    string         `json:"plate,omitempty"`
-	WidthMm  float64        `json:"widthMm"`
-	DepthMm  float64        `json:"depthMm"`
-	HeightMm float64        `json:"heightMm"`
-	CornerMm float64        `json:"cornerMm"`
-	Louvres  int            `json:"louvres,omitempty"`
-	Cooling  string         `json:"cooling,omitempty"`
-	Front    []ChassisPort  `json:"front"`
-	Rear     []ChassisPort  `json:"rear"`
-	Sides    []ChassisSide  `json:"sides,omitempty"`
+	Model    string        `json:"model,omitempty"`
+	Plate    string        `json:"plate,omitempty"`
+	WidthMm  float64       `json:"widthMm"`
+	DepthMm  float64       `json:"depthMm"`
+	HeightMm float64       `json:"heightMm"`
+	CornerMm float64       `json:"cornerMm"`
+	Louvres  int           `json:"louvres,omitempty"`
+	Cooling  string        `json:"cooling,omitempty"`
+	Front    []ChassisPort `json:"front"`
+	Rear     []ChassisPort `json:"rear"`
+	Sides    []ChassisSide `json:"sides,omitempty"`
 }
 
 // ChassisPort is one connector or lamp on an end panel.

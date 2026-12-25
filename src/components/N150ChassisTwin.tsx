@@ -214,6 +214,8 @@ function frontValue(id: string, io?: HardwareIOTelemetry) {
       return io?.console === "ttyS0" ? "ttyS0" : "—";
     case "HDD":
       return io?.diskActiveMBs != null ? rate(io.diskActiveMBs) + " MB/s" : "—";
+    case "TF":
+      return io?.tfCard?.inserted ? tr("已插卡 {0}G", Math.round(io.tfCard.sizeGb ?? 0)) : tr("未插卡");
     case "Power":
       return io ? tr("运行中") : "—";
     case "AT / ATX2":
@@ -234,7 +236,7 @@ function frontValue(id: string, io?: HardwareIOTelemetry) {
 // Crop the panel's actual SVG groups. Only the selection changes on press.
 const frontLabels: Record<string,string> = {
   "AT / ATX2": tr("拨码"), "RTC RST1": "RTC", "SIM-1": "SIM", "CONSOLE": tr("串口"),
-  Power: tr("电源"), HDD: tr("硬盘"),
+  Power: tr("电源"), HDD: tr("硬盘灯"), TF: tr("TF 卡槽"),
 };
 function frontBounds(id: string) {
   if (id.startsWith("USB")) return "-41 -18 82 36";
@@ -246,30 +248,57 @@ function frontBounds(id: string) {
   return "-23 -22 46 44";
 }
 
+/** Built-in micro-SD slot, drawn for the legend: card outline with a notched corner. */
+function TFLegendIcon() {
+  return (
+    <svg className="bk-io" viewBox="-24 -16 48 32" aria-hidden="true" fill="none"
+      stroke="var(--u5-ink-3)" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M-9 -7.5h11.4l5.6 5.6v9.4a1.5 1.5 0 0 1-1.5 1.5H-9a1.5 1.5 0 0 1-1.5-1.5V-6a1.5 1.5 0 0 1 1.5-1.5Z" />
+      <path d="M-10.5 -1.8h6.4M-10.5 1.2h6.4" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 export function FrontPorts({active,select,io,artPrefix,spec,ports=[]}: {
   active: string; select: (id: string) => void; io?: HardwareIOTelemetry; artPrefix: string;
   spec?: ChassisSpec; ports?: EthernetPort[];
 }) {
+  const keys = frontKeysOf(spec);
+  const legendButton = (id: string) => {
+    const i = keys.indexOf(id);
+    const label = frontLabels[id] ?? (spec ? id : id.replace(/^USB (\d)\.0 #/, "USB$1-"));
+    const value = frontValue(id, io);
+    const configured = spec?.front.find(p => p.id === id);
+    return (
+      <button key={id} type="button" aria-pressed={id === active}
+        aria-label={`${id} / ${value}`} title={`${id} / ${value}`} onClick={() => select(id)}>
+        {configured ? (
+          <SpecPortIcon p={configured} ports={ports} io={io} online />
+        ) : (
+          <svg className="bk-io" viewBox={frontBounds(id)} aria-hidden="true" fill="#f4f5f6">
+            <use href={`#${artPrefix}-${i}`} />
+          </svg>
+        )}
+        <strong>{label}</strong>
+      </button>
+    );
+  };
+  // The panel legend reads in two rows: the four front USB ports, then power, drive
+  // light, microphone and the card reader.
+  const otherRank: Record<string, number> = { Power: 0, HDD: 1, MIC: 2, CONSOLE: 3 };
+  const otherKeys = keys.filter(id => !id.startsWith("USB"))
+    .sort((a, b) => (otherRank[a] ?? 9) - (otherRank[b] ?? 9));
   return (
     <div className="bk-front" role="group" aria-label={tr("正面接口")}>
-      {frontKeysOf(spec).map((id, i) => {
-        const label = frontLabels[id] ?? (spec ? id : id.replace(/^USB (\d)\.0 #/, "USB$1-"));
-        const value = frontValue(id, io);
-        const configured = spec?.front.find(p => p.id === id);
-        return (
-          <button key={id} type="button" aria-pressed={id === active}
-            aria-label={`${id} / ${value}`} title={`${id} / ${value}`} onClick={() => select(id)}>
-            {configured ? (
-              <SpecPortIcon p={configured} ports={ports} io={io} online />
-            ) : (
-              <svg className="bk-io" viewBox={frontBounds(id)} aria-hidden="true" fill="#f4f5f6">
-                <use href={`#${artPrefix}-${i}`} />
-              </svg>
-            )}
-            <strong>{label}</strong>
-          </button>
-        );
-      })}
+      <div className="bk-front-row">{keys.filter(id => id.startsWith("USB")).map(legendButton)}</div>
+      <div className="bk-front-row">
+        {otherKeys.map(legendButton)}
+        <button type="button" aria-pressed={"TF" === active} aria-label={`TF / ${frontValue("TF", io)}`}
+          title={`TF / ${frontValue("TF", io)}`} onClick={() => select("TF")}>
+          <TFLegendIcon />
+          <strong>{tr("TF 卡槽")}</strong>
+        </button>
+      </div>
     </div>
   );
 }
@@ -285,6 +314,7 @@ export function FrontInspector({ id, io }: { id: string; io?: HardwareIOTelemetr
     DP: "DisplayPort",
     CONSOLE: tr("RJ45 串口"),
     MIC: tr("麦克风"),
+    TF: tr("TF 卡槽"),
   };
   const extra: Record<string, string> = {
     HDD: "",
@@ -292,6 +322,7 @@ export function FrontInspector({ id, io }: { id: string; io?: HardwareIOTelemetr
     HDMI: "HDMI-A-1",
     DP: "DP-1",
     CONSOLE: io?.consoleActive == null ? "" : io.consoleActive ? tr("内核控制台") : tr("未用作内核控制台"),
+    TF: io?.tfCard?.block ?? "",
   };
   return (
     <div className="bk-inspector">

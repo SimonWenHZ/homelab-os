@@ -57,8 +57,7 @@
 }
 .bk-segments,
 .bk-presets,
-.bk-ports,
-.bk-front {
+.bk-ports {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -490,10 +489,19 @@
   .bk-twin .bk-port-live { font-size: var(--u5-fs-xs); }
   .bk-port-live, .bk-ports .bk-missing { min-height: 15px; }
 }
+/* 接口图例固定两行：第一行四个 USB，第二行电源键、硬盘灯、MIC 孔、TF 卡槽。 */
 .bk-front {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 2px;
   padding-bottom: 8px;
+  min-width: 0;
+}
+.bk-front-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
 }
 .bk-twin .bk-front button {
   display: flex;
@@ -526,10 +534,8 @@
 .bk-io-detail > :last-child { margin-left: auto; font-weight: 500; color: var(--u5-ink); }
 @container (min-width: 548px) {
   .bk-front {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 0;
     align-items: center;
-    min-height: 93px;
   }
   .bk-twin .bk-front button { min-height: 56px; gap: 6px; }
   .bk-front .bk-io { width: 32px; height: 22px; }

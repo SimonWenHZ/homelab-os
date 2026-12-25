@@ -186,6 +186,13 @@ export interface HardwareUSBDevice {
   writeMBs?: number;
 }
 
+/** Built-in card reader state: an empty slot has no media, so it is not "板载". */
+export interface TFCardTelemetry {
+  inserted: boolean;
+  sizeGb?: number;
+  block?: string;
+}
+
 interface USBSlot {
   portLabel: string;
   state: "connected" | "empty" | "unknown";
@@ -198,6 +205,7 @@ export interface HardwareIOTelemetry {
   dp: "connected" | "disconnected" | "unknown";
   console: string;
   consoleActive?: boolean;
+  tfCard?: TFCardTelemetry;
   diskActiveMBs?: number;
   lanPorts?: Record<string,string>;
 }
