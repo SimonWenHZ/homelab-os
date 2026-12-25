@@ -1384,7 +1384,6 @@ export const EN: Record<string, string> = {
   "连接中…": "Connecting…",
   // features/clients/ClientListView.tsx
   "有线 {0}": "Wired {0}",
-  "100% 有线": "100% wired",
   "本地直连": "Local",
   "搜索设备 / IP / MAC": "Search clients",
   "已管控": "Controlled",

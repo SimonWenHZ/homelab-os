@@ -179,7 +179,7 @@ function ClientTableRow({
       </td>
       <td className="u5-mono">
         {c.band === "wired" ? (
-          <span className="text-[var(--u5-ink-2)]">{tr("100% 有线")}</span>
+          <span className="text-[var(--u5-ink-2)]">{tr("有线")}</span>
         ) : typeof c.signalDbm === "number" && c.signalDbm < 0 ? (
           <span className={`inline-flex items-center font-medium ${wifiSignalTextClass(c.signalDbm)}`}>
             <SignalBars dbm={c.signalDbm} />
