@@ -153,6 +153,7 @@ type agentClientIdentity struct {
 	ipToMac          map[string]string
 	macToIPv4        map[string]string
 	clientSparklines map[string]store.ClientSparkline
+	clientDayDownUp  map[string][2]uint64
 	lastIPv6OK       time.Time
 }
 

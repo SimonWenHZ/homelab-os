@@ -330,6 +330,11 @@ func RefreshClientSparklinesLoop(ctx context.Context, h Host) {
 		if h.SetSparklines != nil {
 			h.SetSparklines(sp)
 		}
+		if h.SetDayDownUp != nil {
+			if du, err := h.DB.ClientDayDownUp(qCtx, time.Now()); err == nil {
+				h.SetDayDownUp(du)
+			}
+		}
 	}
 	select {
 	case <-ctx.Done():

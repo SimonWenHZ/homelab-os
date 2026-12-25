@@ -124,6 +124,7 @@ func (a *Agent) publishTelemetryLocked() {
 	for i := range clients {
 		clients[i].Alias = a.clientAliasLocked(clients[i].MAC)
 	}
+	dayDownUp := a.clients.clientDayDownUp
 	a.clients.mu.Unlock()
 
 	disks := make([]DiskTelemetry, len(cachedDisks))
@@ -184,6 +185,20 @@ func (a *Agent) publishTelemetryLocked() {
 			c.RxMbps = max(summary.ClientRxMbps[c.MAC], summary.ClientRxMbps[c.IP], c.RxMbps)
 			c.TxMbps = max(summary.ClientTxMbps[c.MAC], summary.ClientTxMbps[c.IP], c.TxMbps)
 		}
+	}
+	// Wired clients carry no AP counters, so their cumulative figure comes from
+	// the 60s rollups in the traffic store (today, sealed minutes only).
+	for i := range clients {
+		c := &clients[i]
+		if c.TotalRxGB > 0 || c.TotalTxGB > 0 {
+			continue
+		}
+		v, ok := dayDownUp[strings.ToUpper(strings.TrimSpace(c.MAC))]
+		if !ok {
+			continue
+		}
+		c.TotalRxGB = gib2(v[0])
+		c.TotalTxGB = gib2(v[1])
 	}
 	ports := a.readPorts()
 	a.wireless.mu.Lock()
@@ -721,4 +736,10 @@ func simFan(site *config.SiteConfig) *FanTelemetry {
 		AutoFullC:    fullC,
 		AutoStartPct: 47,
 	}
+}
+
+// gib2 converts bytes to GiB rounded to two decimals, matching AP-reported totals.
+func gib2(b uint64) float64 {
+	v := float64(b) / 1073741824.0
+	return float64(int64(v*100+0.5)) / 100
 }

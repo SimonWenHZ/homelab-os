@@ -44,3 +44,40 @@ func (s *Store) DeviceDayBytes(ctx context.Context, now time.Time, macs []string
 	}
 	return result, rows.Err()
 }
+
+// ClientDayDownUp sums today's sealed minutes per canonical client key, split by
+// direction. Wired clients have no AP counter, so this is where their cumulative
+// figure comes from.
+func (s *Store) ClientDayDownUp(ctx context.Context, now time.Time) (map[string][2]uint64, error) {
+	out := make(map[string][2]uint64)
+	if s == nil || s.metrics == nil || s.metrics.readDB == nil {
+		return out, errors.New("流量库不可用")
+	}
+	rows, err := s.metrics.readDB.QueryContext(ctx, `
+ SELECT client_key, SUM(proxy_down+direct_down), SUM(proxy_up+direct_up)
+ FROM client_traffic_series WHERE granularity=60 AND ts>=? AND ts<?
+ GROUP BY client_key`, localMidnight(now, now.Location()).Unix(), now.Truncate(time.Minute).Unix())
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var down, up int64
+		if err := rows.Scan(&key, &down, &up); err != nil {
+			return out, err
+		}
+		if key == "" {
+			continue
+		}
+		out[key] = [2]uint64{clampNonNeg(down), clampNonNeg(up)}
+	}
+	return out, rows.Err()
+}
+
+func clampNonNeg(v int64) uint64 {
+	if v < 0 {
+		return 0
+	}
+	return uint64(v)
+}

@@ -24,6 +24,7 @@ type Host struct {
 	SnapshotIPMaps      func() (ipToMac, macToIPv4 map[string]string)
 	LookupIPToMAC       func(ip string) string
 	SetSparklines       func(map[string]store.ClientSparkline)
+	SetDayDownUp       func(map[string][2]uint64)
 	MigrateAliases      func(ctx context.Context) (ipToMac, macToIPv4 map[string]string)
 	SyncInitialPolicies func(ctx context.Context)
 	SyncInitialSpeeds   func(ctx context.Context)

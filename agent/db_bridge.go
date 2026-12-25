@@ -21,6 +21,9 @@ func (a *Agent) bh() bridge.Host {
 		SetSparklines: func(sp map[string]store.ClientSparkline) {
 			bridge.SetLocked(&a.clients.mu, &a.clients.clientSparklines, sp)
 		},
+		SetDayDownUp: func(du map[string][2]uint64) {
+			bridge.SetLocked(&a.clients.mu, &a.clients.clientDayDownUp, du)
+		},
 		MigrateAliases: bridge.MigrateAliasesFn(a.sub.db, &a.clients.aliasMu, &a.clients.mu, a.clients.ipToMac, a.clients.macToIPv4, a.clients.aliases, a.clients.clientModels),
 		SyncInitialPolicies: bridge.SyncPoliciesFn(
 			a.sub.policy6,
