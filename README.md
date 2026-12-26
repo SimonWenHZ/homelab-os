@@ -67,7 +67,7 @@
 把下面这段复制给能在你电脑上运行命令的 AI 编程助手：
 
 ```text
-帮我把 HomeLab OS 装到我的软路由上：https://github.com/imetn/homelab-os
+帮我把 HomeLab OS 装到我的软路由上：https://github.com/SimonWenHZ/homelab-os
 
 1. 下载项目，读完 README.md、docs/INSTALL.md、SECURITY.md 和 agent/SITE_CONFIG.md。
 2. 问我软路由的地址，用 SSH 登录。先只看不改：查清型号、CPU 架构、系统版本、网口、WAN 和 LAN、磁盘、Docker、代理和无线 AP。如果 AP 是 TP-Link 易展，问我 Web 后台密码，写进 site.json 的 apNodes；只读登录，不改 AP 设置，拿不到密码就跳过 Wi-Fi 数据。

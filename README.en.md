@@ -67,7 +67,7 @@ Pages of missing optional parts stay empty. The rest works as usual.
 Paste this into a coding agent that can run commands on your computer:
 
 ```text
-Install HomeLab OS on my router: https://github.com/imetn/homelab-os
+Install HomeLab OS on my router: https://github.com/SimonWenHZ/homelab-os
 
 1. Download the project and read README.en.md, docs/INSTALL.en.md, SECURITY.md and agent/SITE_CONFIG.md.
 2. Ask me for the router's address and connect over SSH. Look, but change nothing yet: find out the model, CPU architecture, system version, network ports, WAN and LAN, disks, Docker, proxy and wireless APs. If my AP is a TP-Link EasyMesh unit, ask for its web UI password and put it in `apNodes` in site.json. The login is read-only and changes no AP setting; without the password, skip Wi-Fi data.
