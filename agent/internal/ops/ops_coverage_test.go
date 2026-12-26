@@ -406,8 +406,36 @@ func TestSnapshotsRedactDiffAndRestore(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	HandleSnapshots(rec, httptest.NewRequest(http.MethodDelete, "/snapshots", nil), deps)
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("DELETE snapshots = %d", rec.Code)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("DELETE snapshots without id = %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	HandleSnapshots(rec, httptest.NewRequest(http.MethodDelete, "/snapshots?id=../../etc/passwd", nil), deps)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("DELETE snapshots traversal = %d", rec.Code)
+	}
+	// A second restore point, so deleting it leaves the one the restore test uses.
+	rec = httptest.NewRecorder()
+	HandleSnapshots(rec, httptest.NewRequest(http.MethodPost, "/snapshots", strings.NewReader(`{"note":"to delete"}`)), deps)
+	var extraResp struct {
+		Snapshot ConfigSnapshot `json:"snapshot"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &extraResp)
+	if extraResp.Snapshot.ID == "" {
+		t.Fatalf("second snapshot not created: %s", rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	HandleSnapshots(rec, httptest.NewRequest(http.MethodDelete, "/snapshots?id="+extraResp.Snapshot.ID, nil), deps)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("DELETE snapshots = %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(snapDir, extraResp.Snapshot.ID+".json")); !os.IsNotExist(err) {
+		t.Fatalf("snapshot file survived delete: %v", err)
+	}
+	rec = httptest.NewRecorder()
+	HandleSnapshots(rec, httptest.NewRequest(http.MethodDelete, "/snapshots?id="+extraResp.Snapshot.ID, nil), deps)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("DELETE missing snapshot = %d", rec.Code)
 	}
 
 	// HandleSnapshotRestore: bad method, secret forbidden, unconfirmed, valid restore

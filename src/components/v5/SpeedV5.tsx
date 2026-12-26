@@ -282,7 +282,7 @@ export function SpeedHistory({
             : "text-[var(--u5-ink-3)] hover:bg-[var(--u5-bad-soft)] hover:text-[var(--u5-bad)]"
         }`}
       >
-        {armed ? tr("确认删除") : <Trash2 size={14} />}
+        {armed ? tr("确认") : <Trash2 size={14} />}
       </button>
     );
     return { item, deleteControl };

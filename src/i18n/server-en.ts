@@ -353,6 +353,8 @@ export const SERVER_EN: Record<string, string> = {
   "保存快照失败": "Could not save the snapshot",
   "部分配置读取失败，未保存还原点": "Some configs could not be read. No restore point was saved.",
   "保存配置还原点": "Save config restore point",
+  "删除配置还原点": "Delete config restore point",
+  "删除快照失败": "Delete snapshot failed",
   "无效快照": "Invalid snapshot",
   "该配置只能比较，不能还原": "This config can be compared but not restored",
   "还原配置需要确认": "Restoring a config needs confirmation",

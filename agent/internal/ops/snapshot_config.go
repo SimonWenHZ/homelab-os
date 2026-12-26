@@ -76,6 +76,7 @@ var (
 
 	ErrSnapshotDirUnavailable = errors.New("快照目录不可用")
 	ErrSnapshotNoConfigs      = errors.New("没有可读取的配置")
+	ErrSnapshotNotFound       = errors.New("快照不存在")
 	errNotRegular             = errors.New("not a regular file")
 	ErrSnapshotIncomplete     = errors.New("部分配置读取失败")
 )
@@ -205,6 +206,29 @@ func ReadSnapshot(dir, id string) (*ConfigSnapshot, error) {
 		return nil, errors.New("invalid snapshot")
 	}
 	return &snap, nil
+}
+
+// DeleteSnapshot removes a single restore point. The id must look like a
+// snapshot name, so a crafted value cannot walk out of the snapshot directory,
+// and only a regular file is removed.
+func DeleteSnapshot(dir, id string) error {
+	if dir == "" {
+		return ErrSnapshotDirUnavailable
+	}
+	if !SnapshotID.MatchString(id) {
+		return errors.New("invalid snapshot")
+	}
+	path := filepath.Join(dir, id+".json")
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		return ErrSnapshotNotFound
+	}
+	if err := os.Remove(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return ErrSnapshotNotFound
+		}
+		return err
+	}
+	return nil
 }
 
 func ListSnapshots(dir string) []ConfigSnapshot {
@@ -448,6 +472,30 @@ func HandleSnapshots(w http.ResponseWriter, r *http.Request, d SnapshotDeps) {
 			d.RecordAudit("operation", "info", "保存配置还原点", map[string]string{"id": snap.ID, "client": httpx.ClientIP(r)})
 		}
 		httpx.WriteJSON(w, map[string]any{"ok": true, "snapshot": snap})
+	case http.MethodDelete:
+		// One restore point per request: the list is short and a bulk delete
+		// would be much harder to undo than to redo.
+		id := r.URL.Query().Get("id")
+		if !SnapshotID.MatchString(id) {
+			httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "无效快照")
+			return
+		}
+		if err := DeleteSnapshot(d.Dir, id); err != nil {
+			switch {
+			case errors.Is(err, ErrSnapshotDirUnavailable):
+				httpx.WriteAPIError(w, http.StatusServiceUnavailable, httpx.CodeServiceUnavailable, "快照目录不可用")
+			case errors.Is(err, ErrSnapshotNotFound):
+				httpx.WriteAPIError(w, http.StatusNotFound, httpx.CodeNotFound, "快照不存在")
+			default:
+				log.Printf("deleteSnapshot %s failed: %v", id, err)
+				httpx.WriteAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "删除快照失败")
+			}
+			return
+		}
+		if d.RecordAudit != nil {
+			d.RecordAudit("operation", "info", "删除配置还原点", map[string]string{"id": id, "client": httpx.ClientIP(r)})
+		}
+		httpx.WriteJSON(w, map[string]any{"ok": true, "id": id})
 	default:
 		httpx.WriteAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
 	}

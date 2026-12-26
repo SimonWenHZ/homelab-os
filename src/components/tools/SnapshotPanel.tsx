@@ -3,6 +3,7 @@ import { useDeferPageUpdate } from "../../engine/pageUpdate.ts";
 import { useEffect, useState } from "react";
 import {
   IconCamera as Camera,
+  IconTrash as Trash,
 } from "../v5/KubaiIcons";
 import { Button } from "../ui/Primitives";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
@@ -13,6 +14,7 @@ import {
   errorText, fmtBytes, fmtTime, getJSON, postJSON, useGuardedAction,
   type ConfigSnapshot, type SnapshotDiff, type SnapshotResource,
 } from "./toolsApi";
+import { httpDelete } from "../../lib/http";
 
 export function DiffView({ diff }: { diff: SnapshotDiff }) {
   if (diff.same || diff.lines.length === 0) return <div className="tool-empty">{tr("与当前配置一致")}</div>;
@@ -21,6 +23,53 @@ export function DiffView({ diff }: { diff: SnapshotDiff }) {
       {diff.lines.map((l, i) => (
         <div key={i} data-op={l.op}>{l.op === "@" ? l.text : `${l.op} ${l.text}`}</div>
       ))}
+    </div>
+  );
+}
+
+/** One restore point: tap the row to compare, tap the bin twice to delete it. */
+function SnapshotRow({ snapshot: s, selected, busy, onOpen, onDelete }: {
+  snapshot: ConfigSnapshot;
+  selected: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onDelete: () => Promise<void> | void;
+}) {
+  const [armed, setArmed] = useState(false);
+  useDeferPageUpdate(armed);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+  return (
+    <div className="flex items-center gap-1">
+      <button type="button" className="tool-row tool-touch flex-1" aria-pressed={selected} onClick={onOpen}>
+        <span className="main">
+          <span className="block u5-mono text-[length:var(--u5-fs-base)] text-[var(--u5-ink)]">{fmtTime(s.ts)}</span>
+          <span className="meta">{tr("{0} 项配置 / {1}", s.files.length, fmtBytes(s.files.reduce((n, f) => n + f.bytes, 0)))}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={armed ? tr("确认删除") : tr("删除还原点")}
+        disabled={busy}
+        onClick={() => {
+          if (!armed) {
+            setArmed(true);
+            return;
+          }
+          setArmed(false);
+          void onDelete();
+        }}
+        className={`inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--u5-r-xs)] px-2 text-[length:var(--u5-fs-sm)] md:min-h-8 md:min-w-8 ${
+          armed
+            ? "bg-[var(--u5-bad-soft)] text-[var(--u5-bad)]"
+            : "text-[var(--u5-ink-3)] hover:bg-[var(--u5-bad-soft)] hover:text-[var(--u5-bad)]"
+        }`}
+      >
+        {armed ? tr("确认") : <Trash size={14} />}
+      </button>
     </div>
   );
 }
@@ -37,6 +86,14 @@ export function SnapshotPanel({ title }: { title?: string } = {}) {
   const [message, setMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [reload, setReload] = useState(0);
   const { armed, running, press } = useGuardedAction(JSON.stringify([compact, selected, resource, reload]));
+
+  // Success notes are transient. Failures stay put until the next action so the
+  // reason can still be read.
+  useEffect(() => {
+    if (!message || message.tone !== "ok") return;
+    const t = window.setTimeout(() => setMessage(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [message]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -64,6 +121,25 @@ export function SnapshotPanel({ title }: { title?: string } = {}) {
     setMessage(null);
     try {
       await postJSON("/api/v1/tools/snapshots", {});
+      setReload((n) => n + 1);
+    } catch (e) {
+      setMessage({ tone: "err", text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSnapshot = async (id: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await httpDelete<{ ok?: boolean }>(`/api/v1/tools/snapshots?id=${encodeURIComponent(id)}`);
+      if (selected === id) {
+        setSelected(null);
+        setResource("");
+        setDiff(null);
+      }
+      setMessage({ tone: "ok", text: tr("已删除该还原点") });
       setReload((n) => n + 1);
     } catch (e) {
       setMessage({ tone: "err", text: errorText(e) });
@@ -141,13 +217,9 @@ export function SnapshotPanel({ title }: { title?: string } = {}) {
       {snapshots && snapshots.length > 0 && (
         <div className="tool-list">
           {snapshots.map((s) => (
-            <button key={s.id} type="button" className="tool-row tool-touch" aria-pressed={s.id === selected}
-              onClick={() => { setSelected(s.id === selected ? null : s.id); setResource(s.files[0]?.id ?? ""); }}>
-              <span className="main">
-                <span className="block u5-mono text-[length:var(--u5-fs-base)] text-[var(--u5-ink)]">{fmtTime(s.ts)}</span>
-                <span className="meta">{tr("{0} 项配置 / {1}", s.files.length, fmtBytes(s.files.reduce((n, f) => n + f.bytes, 0)))}</span>
-              </span>
-            </button>
+            <SnapshotRow key={s.id} snapshot={s} selected={s.id === selected} busy={busy}
+              onOpen={() => { setSelected(s.id === selected ? null : s.id); setResource(s.files[0]?.id ?? ""); }}
+              onDelete={() => removeSnapshot(s.id)} />
           ))}
         </div>
       )}

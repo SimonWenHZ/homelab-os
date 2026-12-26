@@ -796,6 +796,8 @@ export const EN: Record<string, string> = {
   "还原{0}到此还原点": "Restore {0} to this point",
   "30 秒内未确认将尝试自动撤销": "Reverts automatically if not confirmed within 30 s",
   "此配置只能比较，不能还原。": "This config can be compared but not restored.",
+  "删除还原点": "Delete restore point",
+  "已删除该还原点": "Restore point deleted",
   // components/tools/StorageDeepPanel.tsx
   "未能获取目录明细": "Could not load folder details",
   "目录为空": "Empty folder",
