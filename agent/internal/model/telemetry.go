@@ -355,6 +355,14 @@ type SQMTelemetry struct {
 	Qdisc    string `json:"qdisc"`
 }
 
+// ChannelNeighbor is one channel's share of the scanned neighbourhood.
+// Strongest is the firmware's 0..100 relative reading, not dBm.
+type ChannelNeighbor struct {
+	Channel   int `json:"channel"`
+	Count     int `json:"count"`
+	Strongest int `json:"strongest"`
+}
+
 type RadioTelemetry struct {
 	Iface             string  `json:"iface"`
 	SSID              string  `json:"ssid"`
@@ -369,6 +377,20 @@ type RadioTelemetry struct {
 	StrongNeighbors   int     `json:"strongNeighbors"`
 	StrongestDbm      int     `json:"strongestDbm"`
 	ClientsCount      int     `json:"clientsCount"`
+	// ChannelAuto marks a radio whose UI channel is set to "auto": the firmware
+	// reports no operating channel and Channel stays 0.
+	ChannelAuto bool `json:"channelAuto,omitempty"`
+	// NeighborsScanned says whether a sweep actually ran. Without it a zero
+	// neighbour count means "not measured", never "the air is empty".
+	NeighborsScanned bool `json:"neighborsScanned,omitempty"`
+	// NeighborTotal is how many distinct neighbouring APs a sweep found.
+	NeighborTotal int `json:"neighborTotal,omitempty"`
+	// NeighborStrength is the strongest neighbour on the firmware's 0..100
+	// relative scale. It is NOT dBm, so StrongestDbm stays 0 on this path.
+	NeighborStrength int `json:"neighborStrength,omitempty"`
+	// NeighborByChannel groups the neighbours by channel; frequencies outside
+	// the band are dropped by the collector.
+	NeighborByChannel []ChannelNeighbor `json:"neighborByChannel,omitempty"`
 }
 
 type APNodeTelemetry struct {

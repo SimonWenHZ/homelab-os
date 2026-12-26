@@ -320,3 +320,63 @@ func TestNilSiteConfigSafe(t *testing.T) {
 		t.Fatal("nil receiver fallback failed")
 	}
 }
+
+func TestAPHTTPPasswordBorrowsFromAnotherNode(t *testing.T) {
+	site := &SiteConfig{APNodes: []APNode{
+		{ID: "ap-living", IP: "192.0.2.10", Provider: "tplink", HTTPPassword: "Shared123"},
+		{ID: "ap-bedroom", IP: "192.0.2.11", Provider: "tplink"},
+	}}
+	if got := site.APHTTPPassword(site.APNodes[0]); got != "Shared123" {
+		t.Errorf("primary password = %q", got)
+	}
+	// A mesh satellite usually shares the primary's password while site.json
+	// leaves its own field empty.
+	if got := site.APHTTPPassword(site.APNodes[1]); got != "Shared123" {
+		t.Errorf("satellite password = %q, want the borrowed one", got)
+	}
+}
+
+func TestAPHTTPPasswordEmptyWhenNothingConfigured(t *testing.T) {
+	site := &SiteConfig{APNodes: []APNode{{ID: "ap", IP: "192.0.2.10"}}}
+	if got := site.APHTTPPassword(site.APNodes[0]); got != "" {
+		t.Fatalf("password = %q, want empty", got)
+	}
+	var nilSite *SiteConfig
+	if got := nilSite.APHTTPPassword(APNode{}); got != "" {
+		t.Fatalf("nil site password = %q, want empty", got)
+	}
+}
+
+func TestPrimaryAPSourceLabelNamesTheProvider(t *testing.T) {
+	ssh := &SiteConfig{APNodes: []APNode{{ID: "ap", Name: "AP1", IP: "192.0.2.10"}}}
+	if got := ssh.PrimaryAPSourceLabel(); got != "AP1 (192.0.2.10) / iwinfo" {
+		t.Errorf("ssh label = %q", got)
+	}
+	web := &SiteConfig{APNodes: []APNode{{ID: "ap", Name: "AP1", IP: "192.0.2.10", Provider: "tplink"}}}
+	if got := web.PrimaryAPSourceLabel(); got != "AP1 (192.0.2.10) / web UI" {
+		t.Errorf("web UI label = %q", got)
+	}
+}
+
+func TestAPProviderInheritsFromTPLinkPrimary(t *testing.T) {
+	site := &SiteConfig{APNodes: []APNode{
+		{ID: "ap-main", IP: "192.0.2.10", Provider: "tplink"},
+		{ID: "ap-mesh", IP: "192.0.2.11"},
+	}}
+	if got := site.APProvider(site.APNodes[0]); got != "tplink" {
+		t.Errorf("primary provider = %q", got)
+	}
+	// Mesh satellites are written without a provider; they are the same family.
+	if got := site.APProvider(site.APNodes[1]); got != "tplink" {
+		t.Errorf("satellite provider = %q, want tplink", got)
+	}
+	// A non-tplink site must never be silently redirected to the web UI.
+	ssh := &SiteConfig{APNodes: []APNode{{ID: "ap", IP: "192.0.2.20"}, {ID: "ap2", IP: "192.0.2.21"}}}
+	if got := ssh.APProvider(ssh.APNodes[1]); got != "" {
+		t.Errorf("ssh satellite provider = %q, want empty", got)
+	}
+	var nilSite *SiteConfig
+	if got := nilSite.APProvider(APNode{}); got != "" {
+		t.Errorf("nil site provider = %q, want empty", got)
+	}
+}

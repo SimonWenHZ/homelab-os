@@ -556,10 +556,53 @@ func (s *SiteConfig) PrimaryAPSourceLabel() string {
 	if label == "" {
 		label = "AP"
 	}
-	if ap.IP != "" {
-		return fmt.Sprintf("%s (%s) / iwinfo", label, ap.IP)
+	// The tplink provider reads the AP's own web UI instead of SSH/iwinfo.
+	via := "/ iwinfo"
+	if strings.EqualFold(strings.TrimSpace(ap.Provider), "tplink") {
+		via = "/ web UI"
 	}
-	return label + " / iwinfo"
+	if ap.IP != "" {
+		return fmt.Sprintf("%s (%s) %s", label, ap.IP, via)
+	}
+	return label + " " + via
+}
+
+// APHTTPPassword returns the web UI password to use for one AP node. EasyMesh
+// satellites normally share the primary's password while site.json leaves the
+// field empty, so an empty entry borrows the first tplink node that has one.
+func (s *SiteConfig) APHTTPPassword(ap APNode) string {
+	if pw := strings.TrimSpace(ap.HTTPPassword); pw != "" {
+		return pw
+	}
+	if s == nil {
+		return ""
+	}
+	for _, other := range s.APNodes {
+		if pw := strings.TrimSpace(other.HTTPPassword); pw != "" {
+			return pw
+		}
+	}
+	return ""
+}
+
+// APProvider resolves the transport for one AP node. EasyMesh satellites are
+// usually written into site.json without a provider, so an empty field inherits
+// "tplink" from a tplink primary: same hardware family, same web UI. Any other
+// primary keeps the empty value, because the SSH/iwinfo path must never be
+// guessed for a node that never declared it.
+func (s *SiteConfig) APProvider(ap APNode) string {
+	if p := strings.ToLower(strings.TrimSpace(ap.Provider)); p != "" {
+		return p
+	}
+	if s == nil {
+		return ""
+	}
+	for _, other := range s.APNodes {
+		if p := strings.ToLower(strings.TrimSpace(other.Provider)); p == "tplink" {
+			return "tplink"
+		}
+	}
+	return ""
 }
 
 // APByMAC looks up an AP node by MAC address (case-insensitive).

@@ -12,7 +12,7 @@ import (
 // Host is one row of the router's online_host table, the only station table the
 // TL-XDR / EasyMesh web UI exposes without SSH.
 type Host struct {
-	MAC       string // normalized AA:BB:CC:DD:EE:FF
+	MAC       string // normalized, lowercase colon form
 	ParentMAC string // mesh node the station is associated with, normalized
 	IP        string
 	Hostname  string // URL-decoded self-reported name, may be empty

@@ -8,15 +8,27 @@ export function fmtFreqGhz(freq?: string | number): string {
   return /ghz/i.test(s) ? s : `${s} GHz`;
 }
 
-export function GaussianSpectrumSvg({
-  band,
-  radios,
-  compact = false,
-}: {
-  band: "5g" | "2.4g";
-  radios: LiveRadioStat[];
-  compact?: boolean;
-}) {
+const SPECTRUM_H = 176;
+
+function SpectrumPlaceholder({ text }: { text: string }) {
+  return (
+    <div className="flex h-[176px] items-center justify-center rounded-[var(--u5-r-panel)] bg-[var(--u5-subtle)] text-center text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
+      {text}
+    </div>
+  );
+}
+
+/**
+ * 2.4 GHz neighbourhood histogram.
+ *
+ * Bar height is how many neighbouring APs sit on that channel; bar colour is the
+ * strongest reading the AP reported for that channel on its own 0..100 relative
+ * scale. The scale is deliberately not converted to dBm: this firmware exposes no
+ * dBm for scanned APs, and the two plausible conversions disagree by ~19 dB.
+ * Our own channel is not plotted because the AP is set to choose it automatically
+ * and reports no operating channel at all.
+ */
+export function ChannelHistogramSvg({ radio, compact = false }: { radio?: LiveRadioStat; compact?: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [measuredW, setMeasuredW] = useState(compact ? 340 : 680);
 
@@ -33,169 +45,119 @@ export function GaussianSpectrumSvg({
     return () => ro.disconnect();
   }, []);
 
-  const active = radios.find((r) => (band === "5g" ? r.band === "5 GHz" : r.band === "2.4 GHz"));
-  if (!active) {
-    return (
-      <div className="flex h-[176px] items-center justify-center rounded-[var(--u5-r-panel)] bg-[var(--u5-subtle)] text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-        {tr("暂无 {0} 实测射频扫描数据", band === "5g" ? "5 GHz" : "2.4 GHz")}
-      </div>
-    );
+  if (!radio) return <SpectrumPlaceholder text={tr("暂无 {0} 实测射频扫描数据", "2.4 GHz")} />;
+  if (radio.neighborsScanned !== true) {
+    return <SpectrumPlaceholder text={tr("本轮未取到 2.4 GHz 扫描结果，不做频谱")} />;
   }
+  const total = Math.max(0, radio.neighborTotal ?? 0);
+  if (total === 0) return <SpectrumPlaceholder text={tr("未发现周边 2.4 GHz 信号")} />;
+
+  const byChannel = new Map<number, { count: number; strongest: number }>();
+  for (const entry of radio.neighborByChannel ?? []) {
+    if (entry.channel < 1 || entry.channel > 13) continue;
+    byChannel.set(entry.channel, { count: entry.count, strongest: entry.strongest });
+  }
+  const channels = Array.from({ length: 13 }, (_, i) => i + 1);
+  const counts = channels.map((ch) => byChannel.get(ch)?.count ?? 0);
+  const rawMax = Math.max(...counts, 1);
+  const yMax = rawMax <= 2 ? 2 : rawMax % 2 === 0 ? rawMax : rawMax + 1;
+  const yTicks = Array.from(new Set([0, Math.round(yMax / 2), yMax])).sort((a, b) => a - b);
 
   const W = measuredW;
-  const H = 176;
-  const padL = compact ? 6 : 36;
-  const padR = compact ? 6 : 12;
-  const padT = 22;
-  const padB = 26;
+  const padL = compact ? 20 : 26;
+  const padR = 8;
+  const padT = 16;
+  const padB = 24;
   const plotW = Math.max(80, W - padL - padR);
-  const plotH = H - padT - padB;
+  const plotH = SPECTRUM_H - padT - padB;
   const baseY = padT + plotH;
+  const step = plotW / channels.length;
+  const barW = Math.max(4, Math.min(22, Math.floor(step * 0.62)));
 
-  const hasNoise = typeof active.noiseFloorDbm === "number" && active.noiseFloorDbm < 0;
-  const noiseFloor = hasNoise ? active.noiseFloorDbm : null;
-  const nfY = noiseFloor != null ? padT + ((noiseFloor - -30) / (-100 - -30)) * plotH : null;
+  const tickChannels = compact ? [1, 6, 11] : [1, 3, 6, 9, 11, 13];
 
-  const allTickChs = band === "5g" ? [36, 44, 52, 64, 149, 161] : [1, 3, 6, 9, 11, 13];
-  const displayTickChs = compact
-    ? band === "5g"
-      ? [36, 52, 149, 161]
-      : [1, 6, 11, 13]
-    : allTickChs;
-
-  const chToFrac = (ch: number) => {
-    if (ch <= allTickChs[0]) return 0;
-    if (ch >= allTickChs[allTickChs.length - 1]) return 1;
-    for (let i = 0; i < allTickChs.length - 1; i++) {
-      if (ch >= allTickChs[i] && ch <= allTickChs[i + 1]) {
-        const seg = (ch - allTickChs[i]) / Math.max(1, allTickChs[i + 1] - allTickChs[i]);
-        return (i + seg) / (allTickChs.length - 1);
-      }
-    }
-    return 0.5;
-  };
-
-  const rawFrac = chToFrac(Number(active.channel) || allTickChs[0]);
-  const channelFrac = Math.min(0.92, Math.max(0.08, rawFrac));
-
-  const ourHalf = band === "5g" ? plotW * 0.14 : plotW * 0.13;
-  const ourCenter = Math.min(W - padR - ourHalf * 0.7, Math.max(padL + ourHalf * 0.7, padL + plotW * channelFrac));
-  const ourPeakY = padT + plotH * 0.14;
-  const ourPath = `M ${ourCenter - ourHalf} ${baseY} C ${ourCenter - ourHalf * 0.62} ${baseY}, ${ourCenter - ourHalf * 0.56} ${ourPeakY}, ${ourCenter - ourHalf * 0.34} ${ourPeakY} L ${ourCenter + ourHalf * 0.34} ${ourPeakY} C ${ourCenter + ourHalf * 0.56} ${ourPeakY}, ${ourCenter + ourHalf * 0.62} ${baseY}, ${ourCenter + ourHalf} ${baseY}`;
-
-  const nbrCount = Math.max(active.coChannelExternal, active.strongNeighbors);
-  const hasNbrDbm = typeof active.strongestDbm === "number" && active.strongestDbm < 0;
-  const nbrDbm = hasNbrDbm ? active.strongestDbm : -75;
-  const nbrPeakFrac = Math.max(0.26, Math.min(0.74, (-nbrDbm - 30) / 70));
-  const nbrPeakY = padT + plotH * nbrPeakFrac;
-  const nbrHalf = plotW * 0.15;
-  const nbrCenter = ourCenter > padL + plotW * 0.5 ? padL + plotW * 0.28 : padL + plotW * 0.74;
-  const nbrPath = `M ${nbrCenter - nbrHalf} ${baseY} C ${nbrCenter - nbrHalf * 0.58} ${baseY}, ${nbrCenter - nbrHalf * 0.45} ${nbrPeakY}, ${nbrCenter} ${nbrPeakY} C ${nbrCenter + nbrHalf * 0.45} ${nbrPeakY}, ${nbrCenter + nbrHalf * 0.58} ${baseY}, ${nbrCenter + nbrHalf} ${baseY}`;
-
-  const ourLabel = compact
-    ? `CH ${active.channel} (${active.widthMhz ? `${active.widthMhz}M` : fmtFreqGhz(active.freqGhz)})`
-    : `${active.ssid || active.iface} CH ${active.channel} (${fmtFreqGhz(active.freqGhz)})`;
-  const nbrLabel = compact
-    ? tr("邻居 {0} 个 ({1} dBm)", nbrCount, nbrDbm)
-    : tr("邻居 AP ({0} 个 / {1} dBm)", nbrCount, nbrDbm);
-
-  const clampLabelX = (cx: number, halfSpan: number) =>
-    Math.min(W - padR - halfSpan, Math.max(padL + halfSpan, cx));
+  const strengthNote = radio.neighborStrength ? tr(" / 最强读数 {0}", radio.neighborStrength) : "";
 
   return (
-    <div ref={wrapRef} className="w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="xMidYMid meet" className="block w-full">
-        <defs>
-          <linearGradient id="u5-rf-blue" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--u5-blue)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--u5-blue)" stopOpacity="0.02" />
-          </linearGradient>
-          <linearGradient id="u5-rf-amber" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--u5-warn)" stopOpacity="0.20" />
-            <stop offset="100%" stopColor="var(--u5-warn)" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-
-        {[-30, -55, -75, -95].map((dbm) => {
-          const yy = padT + ((dbm - -30) / (-100 - -30)) * plotH;
-          return (
-            <g key={dbm}>
-              <line x1={padL} y1={yy} x2={W - padR} y2={yy} stroke="var(--u5-border)" strokeDasharray="2 3" />
-              {!compact && (
-                <text x={padL - 6} y={yy + 4} textAnchor="end" fontSize="11" fill="var(--u5-ink-3)" fontFamily="ui-monospace, monospace">
-                  {dbm}
-                </text>
-              )}
-            </g>
-          );
-        })}
-
-        {nbrCount > 0 && hasNbrDbm && (
-          <>
-            <path d={`${nbrPath} Z`} fill="url(#u5-rf-amber)" />
-            <path d={nbrPath} fill="none" stroke="var(--u5-warn)" strokeWidth="1.8" />
-            <text
-              x={clampLabelX(nbrCenter, compact ? 66 : 86)}
-              y={Math.max(14, nbrPeakY - 7)}
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="600"
-              fill="var(--u5-warn)"
-            >
-              {nbrLabel}
-            </text>
-          </>
-        )}
-
-        <path d={`${ourPath} Z`} fill="url(#u5-rf-blue)" />
-        <path d={ourPath} fill="none" stroke="var(--u5-blue)" strokeWidth="2.2" />
-        <text
-          x={clampLabelX(ourCenter, compact ? 58 : 96)}
-          y={Math.max(14, ourPeakY - 7)}
-          textAnchor="middle"
-          fontSize="11"
-          fontWeight="600"
-          fill="var(--u5-blue)"
+    <div className="w-full">
+      <div ref={wrapRef} className="w-full">
+        <svg
+          viewBox={`0 0 ${W} ${SPECTRUM_H}`}
+          width="100%"
+          height={SPECTRUM_H}
+          preserveAspectRatio="xMidYMid meet"
+          className="block w-full"
         >
-          {ourLabel}
-        </text>
+          {yTicks.map((tick) => {
+            const yy = baseY - (tick / yMax) * plotH;
+            return (
+              <g key={tick}>
+                <line
+                  x1={padL}
+                  y1={yy}
+                  x2={W - padR}
+                  y2={yy}
+                  stroke={tick === 0 ? "var(--u5-border)" : "var(--u5-hairline)"}
+                  strokeDasharray={tick === 0 ? undefined : "3 4"}
+                />
+                <text
+                  x={padL - 5}
+                  y={yy + 3.5}
+                  textAnchor="end"
+                  fontSize="11"
+                  fill="var(--u5-ink-3)"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  {tick}
+                </text>
+              </g>
+            );
+          })}
 
-        {nfY != null && noiseFloor != null && (() => {
-          const leftBlocked =
-            ourCenter - ourHalf < padL + plotW * 0.24 ||
-            (nbrCount > 0 && hasNbrDbm && nbrCenter - nbrHalf < padL + plotW * 0.24);
-          const nfOnLeft = !leftBlocked || ourCenter > padL + plotW * 0.5;
-          return (
-            <>
-              <line x1={padL} y1={nfY} x2={W - padR} y2={nfY} stroke="var(--u5-ok)" strokeWidth="1.2" strokeDasharray="4 4" />
-              <text
-                x={nfOnLeft ? padL + 4 : W - padR - 4}
-                y={nfY - 4}
-                textAnchor={nfOnLeft ? "start" : "end"}
-                fontSize="11"
-                fill="var(--u5-ok)"
-                fontFamily="ui-monospace, monospace"
+          {channels.map((ch, idx) => {
+            const entry = byChannel.get(ch);
+            if (!entry || entry.count <= 0) return null;
+            const xCenter = padL + (idx + 0.5) * step;
+            const h = Math.max(2, (entry.count / yMax) * plotH);
+            const busy = entry.strongest >= 50;
+            return (
+              <rect
+                key={ch}
+                x={Number((xCenter - barW / 2).toFixed(1))}
+                y={Number((baseY - h).toFixed(1))}
+                width={barW}
+                height={Number(h.toFixed(1))}
+                rx={1.5}
+                fill={busy ? "var(--u5-warn)" : "var(--u5-blue)"}
+                fillOpacity={busy ? 0.9 : 0.72}
               >
-                {tr("底噪 {0} dBm", noiseFloor)}
-              </text>
-            </>
-          );
-        })()}
+                <title>{tr("CH {0}：{1} 个邻居，最强读数 {2}/100", ch, entry.count, entry.strongest)}</title>
+              </rect>
+            );
+          })}
 
-        {displayTickChs.map((ch, idx) => (
-          <text
-            key={ch}
-            x={padL + chToFrac(ch) * plotW}
-            y={H - 6}
-            textAnchor={idx === 0 ? "start" : idx === displayTickChs.length - 1 ? "end" : "middle"}
-            fontSize="11"
-            fill="var(--u5-ink-3)"
-            fontFamily="ui-monospace, monospace"
-          >
-            {`CH ${ch}`}
-          </text>
-        ))}
-      </svg>
+          {tickChannels.map((ch, idx) => (
+            <text
+              key={ch}
+              x={padL + (ch - 0.5) * step}
+              y={SPECTRUM_H - 6}
+              textAnchor={idx === 0 ? "start" : idx === tickChannels.length - 1 ? "end" : "middle"}
+              fontSize="11"
+              fill="var(--u5-ink-3)"
+              fontFamily="ui-monospace, monospace"
+            >
+              {`CH ${ch}`}
+            </text>
+          ))}
+        </svg>
+      </div>
+
+      <p className="u5-mono mt-2 text-[length:var(--u5-fs-xs)] leading-relaxed text-[var(--u5-ink-3)]">
+        {radio.iface ? `${radio.iface} · ` : ""}
+        {tr("周边 {0} 个邻居{1}（0~100 相对强度，非 dBm）", total, strengthNote)}
+        <br />
+        {tr("本机信道：自动（固件不回报工作信道，图中不画自身）")}
+      </p>
     </div>
   );
 }

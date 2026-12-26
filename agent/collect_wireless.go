@@ -512,8 +512,16 @@ iw dev wl0 scan dump 2>/dev/null | awk '/^BSS / {b=$2; f=0; s=-100} /freq:/ {f=$
 func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	a.wireless.radiosMu.Lock()
 	defer a.wireless.radiosMu.Unlock()
+	site := a.siteConfig()
+	useTPLink := siteUsesTPLink(site)
+	// A web-UI sweep pulls the AP's radio off-channel for several seconds, so a
+	// TP-Link sample is reused far longer than an SSH/iwinfo one.
+	ttl := 45 * time.Second
+	if useTPLink {
+		ttl = tplinkRadioScanTTL
+	}
 	a.wireless.mu.Lock()
-	if !force && len(a.wireless.cachedRadios) > 0 && time.Since(a.wireless.radiosChecked) < 45*time.Second {
+	if !force && len(a.wireless.cachedRadios) > 0 && time.Since(a.wireless.radiosChecked) < ttl {
 		cp := append([]RadioTelemetry(nil), a.wireless.cachedRadios...)
 		ts := a.wireless.radiosUpdatedAt
 		a.wireless.mu.Unlock()
@@ -521,7 +529,13 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	}
 	a.wireless.mu.Unlock()
 
-	radios, ok := fetchXiaomiAPRadios(a.life.ctx)
+	var radios []RadioTelemetry
+	var ok bool
+	if useTPLink {
+		radios, ok = a.fetchTPLinkAPRadios(a.life.ctx, site)
+	} else {
+		radios, ok = fetchXiaomiAPRadios(a.life.ctx)
+	}
 	a.wireless.mu.Lock()
 	a.wireless.radiosChecked = time.Now()
 	var apSnap map[string]apClientInfo
@@ -537,8 +551,21 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	res := append([]RadioTelemetry(nil), a.wireless.cachedRadios...)
 	updated := a.wireless.radiosUpdatedAt
 	a.wireless.mu.Unlock()
-	if ok && a.sub.radioHistory != nil {
+	// The 24h history chart is an SNR trace. A source without a noise floor has
+	// no SNR to plot, and recording zeroes would draw a flat "perfect" line.
+	if ok && a.sub.radioHistory != nil && radiosHaveSnr(radios) {
 		a.sub.radioHistory.Record(time.Now(), radios, apSnap)
 	}
 	return res, updated
+}
+
+// radiosHaveSnr reports whether any radio carries a real measured noise floor,
+// which is what the stored SNR history is built from.
+func radiosHaveSnr(radios []RadioTelemetry) bool {
+	for _, r := range radios {
+		if r.NoiseFloorDbm != 0 {
+			return true
+		}
+	}
+	return false
 }

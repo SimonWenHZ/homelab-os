@@ -446,6 +446,14 @@ export interface LiveRadioStat {
   strongNeighbors: number;
   strongestDbm: number;
   clientsCount: number;
+  /** The AP is set to pick its channel automatically and reports no operating channel. */
+  channelAuto?: boolean;
+  /** Whether a neighbour sweep actually ran; without it a zero count means "not measured". */
+  neighborsScanned?: boolean;
+  neighborTotal?: number;
+  /** Strongest neighbour on the AP's own 0..100 relative scale; not dBm. */
+  neighborStrength?: number;
+  neighborByChannel?: { channel: number; count: number; strongest: number }[];
 }
 
 export interface LiveRadioHistoryPoint {

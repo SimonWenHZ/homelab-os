@@ -24,6 +24,7 @@ type (
 	ChassisSide          = model.ChassisSide
 	ChassisSideEntry     = model.ChassisSideEntry
 	RadioTelemetry       = model.RadioTelemetry
+	ChannelNeighbor      = model.ChannelNeighbor
 	APNodeTelemetry      = model.APNodeTelemetry
 	TelemetrySnapshot    = model.TelemetrySnapshot
 	SpeedTestResult      = model.SpeedTestResult

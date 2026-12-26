@@ -26,7 +26,7 @@ import {
   fmtCompactRate,
 } from "../../components/v5/UniFiPrimitives";
 import {
-  GaussianSpectrumSvg,
+  ChannelHistogramSvg,
   RadioInterferenceBarChart,
   fmtFreqGhz,
 } from "./RadioCharts";
@@ -39,6 +39,46 @@ function signalBadgeClass(dbm: number | null): string {
   return "text-[var(--u5-ink-3)]";
 }
 
+// A radio is judged crowded from the co-channel/strong-neighbour pair on the SSH
+// path, and from the total neighbour count when the AP only reports a sweep.
+function radioCrowded(radio: LiveRadioStat): boolean {
+  if (radio.neighborsScanned === true) return (radio.neighborTotal ?? 0) >= 6;
+  return radio.coChannelExternal >= 3 || radio.strongNeighbors >= 6;
+}
+
+// Whether the row carries any neighbour evidence at all; a zero count from a
+// sweep that never ran is "unknown", not "clean".
+function radioHasNeighborEvidence(radio: LiveRadioStat): boolean {
+  if (radio.neighborsScanned === true) return true;
+  return radio.coChannelExternal > 0 || radio.strongNeighbors > 0;
+}
+
+function radioChannelLabel(radio: LiveRadioStat): string {
+  if (radio.channelAuto) return tr("CH 自动");
+  return `CH ${radio.channel}`;
+}
+
+function radioNeighborText(radio: LiveRadioStat): string {
+  if (radio.neighborsScanned === true) {
+    const strength = radio.neighborStrength ? tr(" / 相对 {0}", radio.neighborStrength) : "";
+    return tr("{0} 个{1}", radio.neighborTotal ?? 0, strength);
+  }
+  if (radio.coChannelExternal > 0 || radio.strongestDbm < 0) {
+    return tr("{0} 个{1}", radio.coChannelExternal, radio.strongestDbm < 0 ? ` (${radio.strongestDbm} dBm)` : "");
+  }
+  return "—";
+}
+
+function radioVerdict(radio: LiveRadioStat): { label: string; cls: string } {
+  if (!radioHasNeighborEvidence(radio)) {
+    return { label: tr("待测"), cls: "bg-[var(--u5-subtle)] text-[var(--u5-ink-3)]" };
+  }
+  if (radioCrowded(radio)) {
+    return { label: tr("信道拥挤"), cls: "bg-[var(--u5-warn-soft)] text-[var(--u5-warn)]" };
+  }
+  return { label: tr("洁净良好"), cls: "bg-[var(--u5-ok-soft)] text-[var(--u5-ok)]" };
+}
+
 function bandChannelSummary(radio: LiveRadioStat | undefined, fallbackCount: number) {
   if (!radio) {
     return {
@@ -48,19 +88,29 @@ function bandChannelSummary(radio: LiveRadioStat | undefined, fallbackCount: num
       subText: tr("{0} 台在线", fallbackCount),
     };
   }
-  const crowded = radio.coChannelExternal >= 3 || radio.strongNeighbors >= 6;
-  const highNoise = typeof radio.noiseFloorDbm === "number" && radio.noiseFloorDbm < 0 && radio.noiseFloorDbm >= -82;
-  const busy = crowded || highNoise;
+  const scanned = radio.neighborsScanned === true;
+  const highNoise =
+    !scanned && typeof radio.noiseFloorDbm === "number" && radio.noiseFloorDbm < 0 && radio.noiseFloorDbm >= -82;
+  const crowded = radioCrowded(radio) || highNoise;
+  const hasEvidence = radioHasNeighborEvidence(radio);
   const noisePart =
     typeof radio.noiseFloorDbm === "number" && radio.noiseFloorDbm < 0
       ? tr("底噪 {0} dBm", radio.noiseFloorDbm)
       : tr("底噪 —");
   const widthPart = radio.widthMhz ? `${radio.widthMhz} MHz` : fmtFreqGhz(radio.freqGhz);
+  let subText = `${noisePart} / ${widthPart}`;
+  if (radio.channelAuto) {
+    subText = scanned ? tr("固件不回报信道 / 邻居 {0} 个", radio.neighborTotal ?? 0) : tr("固件不回报信道");
+  }
   return {
-    statusLabel: busy ? tr("偏忙") : tr("洁净"),
-    statusTone: busy ? "text-[var(--u5-warn)]" : "text-[var(--u5-ok)]",
-    channelTag: `CH ${radio.channel}`,
-    subText: `${noisePart} / ${widthPart}`,
+    statusLabel: !hasEvidence ? tr("未知") : crowded ? tr("偏忙") : tr("洁净"),
+    statusTone: !hasEvidence
+      ? "text-[var(--u5-ink-3)]"
+      : crowded
+        ? "text-[var(--u5-warn)]"
+        : "text-[var(--u5-ok)]",
+    channelTag: radioChannelLabel(radio),
+    subText,
   };
 }
 
@@ -280,7 +330,7 @@ function RadioAirtimeTable({
             </div>
           ) : (
             radios.map((r) => {
-              const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6;
+              const verdict = radioVerdict(r);
               return (
                 <details key={r.iface} className="group">
                   <summary className="flex cursor-pointer list-none flex-col gap-1 py-3">
@@ -289,18 +339,10 @@ function RadioAirtimeTable({
                         <span className="truncate text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{r.ssid || r.iface}</span>
                         <span className="u5-mono shrink-0 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{r.band}</span>
                       </div>
-                      <span
-                        className={`u5-badge ${
-                          crowded
-                            ? "bg-[var(--u5-warn-soft)] text-[var(--u5-warn)]"
-                            : "bg-[var(--u5-ok-soft)] text-[var(--u5-ok)]"
-                        }`}
-                      >
-                        {crowded ? tr("信道拥挤") : tr("洁净良好")}
-                      </span>
+                      <span className={`u5-badge ${verdict.cls}`}>{verdict.label}</span>
                     </div>
                     <div className="u5-mono flex items-center justify-between gap-2 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">
-                      <span>CH {r.channel} / {r.widthMhz ? `${r.widthMhz} MHz` : fmtFreqGhz(r.freqGhz)}</span>
+                      <span>{radioChannelLabel(r)} / {r.widthMhz ? `${r.widthMhz} MHz` : fmtFreqGhz(r.freqGhz)}</span>
                       <span className="inline-flex items-center gap-1 text-[var(--u5-ink-3)]">
                         <span>{tr("{0} 台", r.clientsCount)}</span>
                         <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
@@ -311,7 +353,7 @@ function RadioAirtimeTable({
                     <span>{tr("功率 {0}", r.txPowerDbm ? `${r.txPowerDbm} dBm` : "—")}</span>
                     <span>{tr("底噪 {0}", r.noiseFloorDbm ? `${r.noiseFloorDbm} dBm` : "—")}</span>
                     <span>{tr("峰值 {0}", r.maxRateMbps ? `${Math.round(r.maxRateMbps)} Mbps` : "—")}</span>
-                    <span>{tr("邻居 {0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}</span>
+                    <span>{tr("邻居 {0}", radioNeighborText(r))}</span>
                   </div>
                 </details>
               );
@@ -339,7 +381,7 @@ function RadioAirtimeTable({
                 <th>{tr("发射功率")}</th>
                 <th>{tr("底噪")}</th>
                 <th>{tr("协商峰值")}</th>
-                <th>{tr("同频邻居")}</th>
+                <th>{tr("周边邻居")}</th>
                 <th className="text-right">{tr("评估")}</th>
               </tr>
             </thead>
@@ -352,9 +394,9 @@ function RadioAirtimeTable({
                 </tr>
               ) : (
                 radios.map((r) => {
-                  const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6;
+                  const verdict = radioVerdict(r);
                   return (
-                    <tr key={r.iface}>
+                    <tr key={`${r.iface}|${r.band}`}>
                       <td>
                         <div className="font-medium text-[var(--u5-ink)]">{r.ssid || r.iface}</div>
                         <div className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
@@ -363,7 +405,7 @@ function RadioAirtimeTable({
                       </td>
                       <td className="u5-mono whitespace-nowrap">{r.band}</td>
                       <td className="u5-mono whitespace-nowrap font-medium">
-                        CH {r.channel} / {r.widthMhz ? `${r.widthMhz} MHz` : fmtFreqGhz(r.freqGhz)}
+                        {radioChannelLabel(r)} / {r.widthMhz ? `${r.widthMhz} MHz` : fmtFreqGhz(r.freqGhz)}
                         <span className="ml-1.5 text-[length:var(--u5-fs-xs)] font-normal text-[var(--u5-ink-3)]">{fmtFreqGhz(r.freqGhz)}</span>
                       </td>
                       <td className="u5-mono whitespace-nowrap">{r.txPowerDbm ? `${r.txPowerDbm} dBm` : "—"}</td>
@@ -371,19 +413,11 @@ function RadioAirtimeTable({
                       <td className="u5-mono whitespace-nowrap font-medium text-[var(--u5-ink)]">
                         {r.maxRateMbps ? `${Math.round(r.maxRateMbps).toLocaleString()} Mbps` : "—"}
                       </td>
-                      <td className={`u5-mono whitespace-nowrap ${r.coChannelExternal >= 3 ? "text-[var(--u5-warn)]" : ""}`}>
-                        {tr("{0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}
+                      <td className={`u5-mono whitespace-nowrap ${radioCrowded(r) ? "text-[var(--u5-warn)]" : ""}`}>
+                        {radioNeighborText(r)}
                       </td>
                       <td className="text-right">
-                        <span
-                          className={`u5-badge ${
-                            crowded
-                              ? "bg-[var(--u5-warn-soft)] text-[var(--u5-warn)]"
-                              : "bg-[var(--u5-ok-soft)] text-[var(--u5-ok)]"
-                          }`}
-                        >
-                          {crowded ? tr("信道拥挤") : tr("洁净良好")}
-                        </span>
+                        <span className={`u5-badge ${verdict.cls}`}>{verdict.label}</span>
                       </td>
                     </tr>
                   );
@@ -409,7 +443,8 @@ export function HardwareRadioSection({
   const [radios, setRadios] = useState<LiveRadioStat[]>([]);
   const [radioHistory, setRadioHistory] = useState<LiveRadioHistoryPoint[]>([]);
   const [radioLoading, setRadioLoading] = useState(false);
-  const [radioBand, setRadioBand] = useState<"5g" | "2.4g">("5g");
+  const [radioBand, setRadioBand] = useState<"5g" | "2.4g">("2.4g");
+  const [radio2gIface, setRadio2gIface] = useState("");
   const [wifiClientFilter, setWifiClientFilter] = useState<"all" | "5g" | "2.4g" | "iot" | "weak">("all");
   const radioSeq = useRef(0);
   useDeferPageUpdate(radioLoading);
@@ -421,7 +456,7 @@ export function HardwareRadioSection({
     const guard = window.setTimeout(() => {
       timedOut = true;
       if (seq === radioSeq.current) setRadioLoading(false);
-    }, 6000);
+    }, 15000);
     try {
       const res = await fetchLiveRadios(force);
       if (!timedOut && seq === radioSeq.current && res?.ok) {
@@ -459,6 +494,11 @@ export function HardwareRadioSection({
 
   const r5g = radios.find((r) => r.band === "5 GHz");
   const r24g = radios.find((r) => r.band === "2.4 GHz");
+  // A mesh has one 2.4 GHz radio per node, and each node sweeps its own air.
+  // The histogram draws a single node, so the panel names the node it draws
+  // instead of mixing two rooms' neighbours into one set of bars.
+  const radios24g = radios.filter((r) => r.band === "2.4 GHz");
+  const radio2gActive = radios24g.find((r) => r.iface === radio2gIface) ?? radios24g[0];
   const band5g = bandChannelSummary(r5g, count5g);
   const band24g = bandChannelSummary(r24g, count24g);
 
@@ -553,6 +593,15 @@ export function HardwareRadioSection({
               <div className="flex items-center gap-2">
                 <span className="u5-sec-title">{tr("频谱与信道")}</span>
               </div>
+              {radioBand === "2.4g" && radios24g.length > 1 ? (
+                <div className="max-w-full overflow-x-auto">
+                  <CapsuleSeg
+                    value={radio2gActive?.iface ?? ""}
+                    onChange={setRadio2gIface}
+                    options={radios24g.map((r) => ({ id: r.iface, label: r.iface }))}
+                  />
+                </div>
+              ) : null}
               {compact ? (
                 <div className="w-[164px]">
                   <OutlineSeg
@@ -576,7 +625,16 @@ export function HardwareRadioSection({
                 />
               )}
             </div>
-            <GaussianSpectrumSvg band={radioBand} radios={radios} compact={compact} />
+            {radioBand === "2.4g" ? (
+              <ChannelHistogramSvg radio={radio2gActive} compact={compact} />
+            ) : (
+              <div className="flex h-[176px] flex-col items-center justify-center gap-1.5 rounded-[var(--u5-r-panel)] bg-[var(--u5-subtle)] px-4 text-center">
+                <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{tr("无可用的 5 GHz 实测射频扫描数据")}</span>
+                <span className="u5-mono text-[length:var(--u5-fs-xs)] leading-relaxed text-[var(--u5-ink-3)]">
+                  {tr("该固件单射频扫描最多回报 1 条邻居，样本不足，不做频谱与柱状图")}
+                </span>
+              </div>
+            )}
           </section>
 
           {radioHistory.length >= 2 && (
