@@ -122,7 +122,22 @@ type opsBridge struct{ a *Agent }
 func (o opsBridge) listenForRestores(p string) {
 	ops.ListenForRestores(o.a.life.ctx, p, un(o.a.sub.notify))
 }
+
+// onSpinningDisk decides whether path lives on a spinning disk. A secondary
+// mount configured in site.json still wins, because that is an explicit
+// statement by the operator. Otherwise the kernel's own answer for the backing
+// block device decides: a SATA SSD reports queue/rotational=0 and must not be
+// treated as a platter just because its drive root is labelled "sata", which
+// used to disable snapshots, the audit log and health history on an all-SSD
+// machine. When the backing device cannot be resolved the label heuristic is
+// the fallback.
 func onSpinningDisk(p string) bool {
+	if ops.OnSpinningDisk(p, activeSite(), nil) {
+		return true
+	}
+	if rot, known := ops.RotationalBehind(p); known {
+		return rot
+	}
 	return ops.OnSpinningDiskFromRoots(p, activeSite(), allowedDriveRoots, func(r driveFileRoot) string { return ops.IfEq(r.ID, "sata", r.MountPoint) })
 }
 func dataFile(d, n string) string { return ops.DataFile(d, n, onSpinningDisk) }
