@@ -16,6 +16,9 @@ import (
 )
 
 var (
+	// backupMaxBytes bounds the config archive this host will hand out. It used
+	// to be 32 MiB, which a real GK41 archive (~37 MiB) already exceeds.
+	backupMaxBytes     = 128 << 20
 	systemExecCombined = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		return sysx.Command(ctx, name, args...).CombinedOutput()
 	}
@@ -26,6 +29,26 @@ var (
 )
 
 type systemRoutes struct{ a *Agent }
+
+// backupFileStem turns the site's display name into the host part of the
+// download filename. Non-ASCII and shell-hostile characters are dropped rather
+// than percent-encoded, because the archive name is also written to disk by
+// browsers that ignore filename*.
+func backupFileStem(name string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			b.WriteRune(r)
+		case r == ' ':
+			b.WriteByte('-')
+		}
+	}
+	if stem := strings.Trim(b.String(), "-."); stem != "" {
+		return stem
+	}
+	return "homelab"
+}
 
 func (h systemRoutes) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/service", h.handleServiceControl)
@@ -211,7 +234,10 @@ func (h systemRoutes) handleSystemBackup(w http.ResponseWriter, r *http.Request)
 		writeAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	// Tarring and gzipping the config tree takes ~15 s of one core on this CPU
+	// class. 25 s left no margin once the job's cgroup throttled it, so the
+	// child was killed mid-archive and the download always failed.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -233,8 +259,14 @@ func (h systemRoutes) handleSystemBackup(w http.ResponseWriter, r *http.Request)
 		writeAPIError(w, http.StatusServiceUnavailable, httpx.CodeServiceUnavailable, "无法保护临时文件")
 		return
 	}
-	cmd.Stdout = &boundedOutput{w: file, left: 32 << 20}
+	// A router config archive is not small: this box produces ~37 MiB, and
+	// dockerd plus package data can push it past that. 32 MiB used to abort the
+	// download with a bare "备份失败或超出大小限制" while sysupgrade itself
+	// succeeded. Keep a bound, but one that fits a real archive.
+	out := &boundedOutput{w: file, left: backupMaxBytes}
+	cmd.Stdout = out
 	if err = cmd.Run(); err != nil {
+		log.Printf("system: backup failed after %d bytes (cap %d): %v", backupMaxBytes-out.left, backupMaxBytes, err)
 		writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "备份失败或超出大小限制")
 		return
 	}
@@ -248,7 +280,7 @@ func (h systemRoutes) handleSystemBackup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	filename := fmt.Sprintf("n150-backup-%s.tar.gz", time.Now().In(cstZone).Format("20060102-1504"))
+	filename := fmt.Sprintf("%s-backup-%s.tar.gz", backupFileStem(a.siteConfig().HostDisplayName()), time.Now().In(cstZone).Format("20060102-1504"))
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))

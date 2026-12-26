@@ -23,7 +23,12 @@ func PrepareJob(cmd *exec.Cmd, class string, installed bool) (func(), error) {
 	case "speed":
 		ram, cpu, pids = "201326592", "22000 20000", "48"
 	case "backup":
-		ram, cpu, pids = "67108864", "8000 20000", "24"
+		// sysupgrade -b tars and gzips the whole config tree: ~14 s of one core
+		// for a 37 MiB archive on this class of CPU, and gzip on a payload that
+		// large does not fit in 64 MiB. At 0.4 core the job was still writing
+		// when the handler gave up, so the download always failed with a bare
+		// "备份失败或超出大小限制". One core, 256 MiB, and a longer deadline.
+		ram, cpu, pids = "268435456", "100000 100000", "48"
 	case "restore":
 		// Service startup can parse an entire rule set. Keep it separate
 		// from the watchdog and leave the global router budget untouched.
