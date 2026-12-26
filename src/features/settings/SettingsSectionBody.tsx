@@ -46,6 +46,16 @@ interface SettingsSectionBodyProps {
   systemMaintenanceSlot: React.ReactNode;
 }
 
+/**
+ * Router-native (LuCI) page URL. The panel is served on a non-80 port, so a bare
+ * relative path would resolve against the panel origin and get swallowed by the SPA
+ * fallback. Always build an absolute URL against the router address.
+ */
+export function luciPageUrl(path: string, gatewayIp?: string): string {
+  const host = gatewayIp || (typeof window !== "undefined" ? window.location.hostname : "");
+  return host ? `http://${host}${path}` : path;
+}
+
 function FirewallZoneSection({
   snap,
   onSelectSection,
@@ -442,7 +452,7 @@ export function SettingsSectionBody({
                     {tr("发现新版本 {0}", ota.latestVersion)}
                   </span>
                   <a
-                    href="/cgi-bin/luci/admin/system/ota/index"
+                    href={luciPageUrl("/cgi-bin/luci/admin/system/ota/index", snap.router.gatewayIp)}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="inline-flex items-center gap-0.5 text-[var(--u5-ink)] underline decoration-[var(--u5-hairline)] underline-offset-2"
